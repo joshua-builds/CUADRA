@@ -35,7 +35,7 @@ export default function BigButton({
     <button
       type="button"
       aria-busy={loading}
-      disabled={disabled ?? loading}
+      disabled={disabled || loading}
       className={[
         'flex min-h-tap w-full flex-col items-center justify-center gap-0.5',
         'rounded-xl2 px-5 py-4 text-lg font-semibold',

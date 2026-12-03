@@ -12,7 +12,8 @@ import {
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 
-export const PROJECT_ID = 'cuadra-rules-test';
+// emulators:exec sets GCLOUD_PROJECT. Using the same id avoids single-project-mode warnings.
+export const PROJECT_ID = process.env.GCLOUD_PROJECT ?? 'cuadra-ai';
 
 export async function createEnv(): Promise<RulesTestEnvironment> {
   return initializeTestEnvironment({
@@ -48,6 +49,8 @@ export function agreementFixture(overrides: Record<string, unknown> = {}) {
     contentHash: SHA256_FIXTURE,
     chainHead: null,
     declaredAt: 1_700_000_000_000,
+    // The rules read certifiedAt on every update, so a stored agreement must have one.
+    certifiedAt: new Date(1_700_000_000_000),
     createdBy: 'creator-uid',
     updatedAt: 1_700_000_000_000,
   ...overrides,

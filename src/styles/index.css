@@ -1,8 +1,8 @@
+@import './tokens.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-@import './tokens.css';
 
 @layer base {
   html {
@@ -19,7 +19,7 @@
       'Segoe UI',
       Roboto,
       sans-serif;
-    /* Safe areas matter: the primary action sits at the bottom of the screen. */
+    /* The primary action sits at the bottom of the screen, so respect the safe area. */
     padding-bottom: env(safe-area-inset-bottom);
   }
 
