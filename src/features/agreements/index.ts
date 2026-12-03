@@ -7,6 +7,7 @@
  */
 import type { Agreement, AgreementStatus, DraftTerms, Role } from '@/shared/types';
 import { assertTransition } from '@/shared/transitions';
+import { computeContentHash as computeHash } from './contentHash';
 
 export interface CreateAgreementInput {
   terms: DraftTerms;
@@ -48,6 +49,6 @@ export async function transition(
  * SHA-256 over the canonically serialised terms. Key order and number formatting
  * are fixed, otherwise the same agreement would hash differently on two phones.
  */
-export async function computeContentHash(_terms: DraftTerms): Promise<string> {
-  throw new Error('Not implemented: .kiro/specs/data-model-and-security/tasks.md');
+export async function computeContentHash(terms: DraftTerms): Promise<string> {
+  return computeHash(terms);
 }
