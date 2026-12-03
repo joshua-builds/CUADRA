@@ -25,10 +25,15 @@ export function subscribe(
 
 export interface ChainCheck {
   valid: boolean;
-  /** Sequence number of the first event that fails verification. */
+  /**
+   * First position where the chain does not hold: an altered event, a missing
+   * seq, or the seq after the last event when `chainHead` shows a cut-off.
+   */
   brokenAtSeq: number | null;
 }
 
-export function verifyChain(_events: readonly AgreementEvent[]): ChainCheck {
-  throw new Error('Not implemented: .kiro/specs/data-model-and-security/tasks.md');
-}
+/**
+ * Async because SHA-256 in the browser is. Pass the agreement's `chainHead` to
+ * also detect events cut off from the end. See ./chain.ts.
+ */
+export { verifyChain } from './chain';
