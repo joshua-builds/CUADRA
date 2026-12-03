@@ -1,0 +1,57 @@
+{
+  "common.placeholder": "Pantalla en construcción.",
+  "common.continue": "Continuar",
+  "common.back": "Atrás",
+  "common.cancel": "Cancelar",
+  "common.listen": "Escuchar",
+  "common.offline": "Sin señal. Se guardará en tu teléfono y se enviará después.",
+
+  "welcome.title": "Deja constancia de lo que acordaron",
+  "welcome.subtitle": "En menos de un minuto, sin notaría.",
+  "welcome.start": "Empezar",
+
+  "home.title": "Mis acuerdos",
+  "home.empty": "Todavía no tienes acuerdos.",
+  "home.new": "Nuevo acuerdo",
+
+  "newRecord.title": "¿Qué acordaron?",
+  "newRecord.dictate": "Dictar",
+  "newRecord.what": "Trabajo a realizar",
+  "newRecord.amount": "Monto",
+  "newRecord.deadline": "Fecha de entrega",
+  "newRecord.includes": "Qué incluye",
+  "newRecord.excludes": "Qué no incluye",
+
+  "consent.title": "Antes de grabar",
+  "consent.body": "Vamos a guardar lo que acordaron: el trabajo, el monto y las fechas. Tu huella no sale de tu teléfono. Puedes borrar tu cuenta cuando quieras.",
+  "consent.accept": "Entiendo y acepto",
+
+  "recording.title": "Cuéntalo con tu voz",
+  "recording.hint": "Di qué se va a hacer y por cuánto.",
+  "recording.photos": "Agregar fotos",
+
+  "review.title": "Revisa antes de confirmar",
+  "review.warning": "Corrige cualquier dato antes de continuar.",
+
+  "confirm.title": "Confirma con tu huella",
+  "confirm.proofNote": "Esto es una constancia de lo acordado, no un contrato notarial.",
+
+  "invite.title": "Avisa a la otra persona",
+  "invite.send": "Enviar por WhatsApp",
+  "invite.waiting": "Esperando su confirmación",
+
+  "confirmFromLink.title": "¿Están de acuerdo?",
+  "confirmFromLink.agree": "Sí, estamos de acuerdo",
+  "confirmFromLink.disagree": "No estoy de acuerdo",
+  "confirmFromLink.expired": "Este enlace ya venció.",
+
+  "agreementLive.title": "Acuerdo activo",
+  "agreementLive.stages": "Etapas",
+  "agreementLive.timeline": "Movimientos",
+  "agreementLive.simulated": "Pago simulado, solo para demostración.",
+
+  "about.title": "Qué es Cuadra",
+  "about.isNot": "Cuadra no es una notaría, no cobra por ti y no garantiza el pago. Guarda prueba de lo que acordaron.",
+
+  "notFound.title": "No encontramos esta página"
+}

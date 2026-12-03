@@ -1,0 +1,57 @@
+{
+  "common.placeholder": "Screen under construction.",
+  "common.continue": "Continue",
+  "common.back": "Back",
+  "common.cancel": "Cancel",
+  "common.listen": "Listen",
+  "common.offline": "No signal. We will save this on your phone and send it later.",
+
+  "welcome.title": "Put your agreement on the record",
+  "welcome.subtitle": "In under a minute, without a notary.",
+  "welcome.start": "Start",
+
+  "home.title": "My agreements",
+  "home.empty": "You have no agreements yet.",
+  "home.new": "New agreement",
+
+  "newRecord.title": "What did you agree on?",
+  "newRecord.dictate": "Dictate",
+  "newRecord.what": "Work to be done",
+  "newRecord.amount": "Amount",
+  "newRecord.deadline": "Delivery date",
+  "newRecord.includes": "What is included",
+  "newRecord.excludes": "What is not included",
+
+  "consent.title": "Before we record",
+  "consent.body": "We will store what you agreed on: the work, the amount and the dates. Your fingerprint never leaves your phone. You can delete your account at any time.",
+  "consent.accept": "I understand and agree",
+
+  "recording.title": "Say it in your own words",
+  "recording.hint": "Say what will be done and for how much.",
+  "recording.photos": "Add photos",
+
+  "review.title": "Check before confirming",
+  "review.warning": "Correct anything that is wrong before you continue.",
+
+  "confirm.title": "Confirm with your fingerprint",
+  "confirm.proofNote": "This is a record of what you agreed, not a notarised contract.",
+
+  "invite.title": "Let the other person know",
+  "invite.send": "Send on WhatsApp",
+  "invite.waiting": "Waiting for their confirmation",
+
+  "confirmFromLink.title": "Do you both agree?",
+  "confirmFromLink.agree": "Yes, we agree",
+  "confirmFromLink.disagree": "I do not agree",
+  "confirmFromLink.expired": "This link has expired.",
+
+  "agreementLive.title": "Active agreement",
+  "agreementLive.stages": "Stages",
+  "agreementLive.timeline": "Activity",
+  "agreementLive.simulated": "Simulated payment, for demonstration only.",
+
+  "about.title": "What Cuadra is",
+  "about.isNot": "Cuadra is not a notary, does not collect money for you and does not guarantee payment. It keeps proof of what you agreed.",
+
+  "notFound.title": "We could not find this page"
+}

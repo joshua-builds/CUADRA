@@ -1,0 +1,64 @@
+rules_version = '2';
+
+// Cuadra Storage security rules.
+//
+// Owner: [A]. STATUS: DRAFT, never executed (see the firestore.rules header).
+//
+// Media is evidence: participants only, never replaced or removed, with hard size
+// ceilings because the user pays for every megabyte on a prepaid plan.
+//
+// Participation is read from Firestore through cross-service rules. The first deploy
+// asks to grant the Firebase Rules service agent access to Firestore; accept it.
+//
+// App Check is enforced in the Firebase console, not in rules.
+// See docs/FIREBASE_SETUP.md.
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isParticipant(agreementId) {
+      return signedIn()
+        && request.auth.uid in
+          firestore.get(/databases/(default)/documents/agreements/$(agreementId)).data.participantUids;
+    }
+
+    function withinBudget(maxBytes) {
+      return request.resource.size <= maxBytes;
+    }
+
+    // Voice note. 2 MB covers the 120-second ceiling set in src/features/recording at a
+    // bitrate that stays intelligible.
+    match /agreements/{agreementId}/audio/{fileName} {
+      allow read: if isParticipant(agreementId);
+      allow create: if isParticipant(agreementId)
+        && withinBudget(2 * 1024 * 1024)
+        // MediaRecorder reports types such as audio/webm;codecs=opus, so allow parameters.
+        && request.resource.contentType.matches('audio/(webm|mp4|mpeg|ogg)(;.*)?');
+      // Evidence is never replaced or removed.
+      allow update, delete: if false;
+    }
+
+    // Up to three photos, compressed on the device before upload.
+    match /agreements/{agreementId}/photos/{fileName} {
+      allow read: if isParticipant(agreementId);
+      allow create: if isParticipant(agreementId)
+        && withinBudget(600 * 1024)
+        && request.resource.contentType.matches('image/(jpeg|webp)');
+      allow update, delete: if false;
+    }
+
+    // Generated record PDF. Written server-side only, so there is no client write path.
+    match /agreements/{agreementId}/record.pdf {
+      allow read: if isParticipant(agreementId);
+      allow write: if false;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

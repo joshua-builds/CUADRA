@@ -1,0 +1,230 @@
+rules_version = '2';
+
+// Cuadra Firestore security rules.
+//
+// Owner: [A].
+//
+// STATUS: DRAFT. Written on a machine with no Java, so these rules and the tests in
+// tests/rules/ have never been executed. First task of
+// .kiro/specs/data-model-and-security: run them against the emulator and fix what fails.
+//
+// These rules are the real enforcement boundary. The client checks in
+// src/shared/transitions.ts only produce good error messages; a malicious client skips
+// them, so every invariant that matters is repeated here.
+//
+// Invariants:
+//   1. Only participants read an agreement.
+//   2. Status changes follow the transition table, with no shortcuts.
+//   3. Once signed, terms and contentHash are frozen.
+//   4. Events are append-only: no update, no delete, ever.
+//   5. certifiedAt is always the server clock, never a client value.
+//   6. Invites cannot be listed, and are readable only while unused and unexpired.
+//
+// App Check: rules cannot see an App Check token (the request object has no such
+// property). Turn on App Check enforcement for Firestore and Storage in the Firebase
+// console instead. See docs/FIREBASE_SETUP.md.
+//
+// A change here without a test in tests/rules/ is a review blocker.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isParticipant(doc) {
+      return signedIn() && request.auth.uid in doc.participantUids;
+    }
+
+    function unchanged(field) {
+      return incoming()[field] == existing()[field];
+    }
+
+    // Mirrors AGREEMENT_TRANSITIONS in src/shared/transitions.ts.
+    // Keep both in step; tests/rules/transitions.test.ts compares them.
+    function allowedNext(from) {
+      return {
+        'draft':     ['consented', 'cancelled'],
+        'consented': ['recorded', 'cancelled'],
+        'recorded':  ['in_review', 'cancelled'],
+        'in_review': ['recorded', 'signed', 'cancelled'],
+        'signed':    ['invited', 'cancelled'],
+        'invited':   ['active', 'declined', 'expired', 'cancelled'],
+        'active':    ['completed', 'disputed'],
+        'disputed':  ['active', 'completed', 'cancelled'],
+        'completed': ['disputed'],
+        'expired':   ['invited', 'cancelled'],
+        'declined':  [],
+        'cancelled': []
+      }[from];
+    }
+
+    function validTransition() {
+      return unchanged('status')
+        || incoming().status in allowedNext(existing().status);
+    }
+
+    function termsFrozen() {
+      return existing().status in
+        ['signed', 'invited', 'active', 'declined', 'expired', 'completed', 'disputed'];
+    }
+
+    // The server clock is the only defensible timestamp. A device clock is
+    // recorded separately as declaredAt and trusted for nothing.
+    function certifiedByServer() {
+      return incoming().certifiedAt == request.time
+        || incoming().certifiedAt == existing().certifiedAt;
+    }
+
+    function hasShape() {
+      return incoming().keys().hasAll([
+          'status', 'terms', 'participants', 'participantUids',
+          'contentHash', 'declaredAt', 'createdBy', 'updatedAt'
+        ])
+        && incoming().status is string
+        && incoming().terms is map
+        && incoming().participantUids is list
+        && incoming().participantUids.size() <= 2
+        && incoming().contentHash is string
+        && incoming().contentHash.size() == 64
+        && incoming().terms.what is string
+        && incoming().terms.what.size() >= 3
+        && incoming().terms.what.size() <= 500;
+    }
+
+    // ---------- users ----------
+
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+
+      // A user document is self-owned and must never contain biometric material.
+      // WebAuthn keeps the fingerprint on the device; only a public key and a
+      // credential id are ever stored, under /users/{uid}/credentials.
+      allow create, update: if signedIn()
+        && request.auth.uid == uid
+        && !incoming().keys().hasAny(['fingerprint', 'biometricTemplate', 'faceEmbedding'])
+        && incoming().uid == uid;
+
+      allow delete: if false; // Account deletion runs server-side so a
+                              // counterpart's evidence survives. See specs.
+
+      match /credentials/{credentialId} {
+        allow read: if signedIn() && request.auth.uid == uid;
+        allow create: if signedIn()
+          && request.auth.uid == uid
+          && incoming().publicKey is string
+          && !incoming().keys().hasAny(['privateKey']);
+        allow update, delete: if false; // Rotate by adding a new credential.
+      }
+
+      match /consents/{consentId} {
+        allow read: if signedIn() && request.auth.uid == uid;
+        // Append-only: the notice version a user accepted cannot be rewritten
+        // later by a change of wording.
+        allow create: if signedIn()
+          && request.auth.uid == uid
+          && incoming().noticeVersion is string
+          && incoming().acceptedAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    // ---------- agreements ----------
+
+    match /agreements/{agreementId} {
+      allow read: if isParticipant(existing());
+
+      allow create: if signedIn()
+        && hasShape()
+        && incoming().status == 'draft'
+        && incoming().createdBy == request.auth.uid
+        && request.auth.uid in incoming().participantUids
+        && incoming().certifiedAt == request.time
+        && incoming().chainHead == null;
+
+      allow update: if signedIn()
+        && isParticipant(existing())
+        && hasShape()
+        && validTransition()
+        && certifiedByServer()
+        && unchanged('createdBy')
+        && unchanged('declaredAt')
+        // Once signed, the content is the evidence. It cannot move.
+        && (!termsFrozen() || (unchanged('terms') && unchanged('contentHash')));
+
+      allow delete: if false; // Agreements are cancelled, never removed.
+
+      // ---------- stages ----------
+
+      match /stages/{stageId} {
+        allow read: if isParticipant(get(/databases/$(database)/documents/agreements/$(agreementId)).data);
+
+        // TODO(stages spec R2): restrict by role. Today any participant can move any stage.
+        allow create, update: if signedIn()
+          && isParticipant(get(/databases/$(database)/documents/agreements/$(agreementId)).data)
+          && incoming().amount.minorUnits is int
+          && incoming().amount.minorUnits >= 0
+          // Simulated payments only. A reference that does not announce itself as
+          // a simulation could be mistaken for a real transaction.
+          && (incoming().simulatedPaymentRef == null
+              || incoming().simulatedPaymentRef.matches('^SIM-.*'));
+
+        allow delete: if false;
+      }
+
+      // ---------- events ----------
+
+      match /events/{eventId} {
+        allow read: if isParticipant(get(/databases/$(database)/documents/agreements/$(agreementId)).data);
+
+        // Append-only, with no exception for anyone.
+        allow create: if signedIn()
+          && isParticipant(get(/databases/$(database)/documents/agreements/$(agreementId)).data)
+          && incoming().certifiedAt == request.time
+          && incoming().hash is string
+          && incoming().hash.size() == 64
+          && incoming().seq is int
+          && incoming().seq >= 0;
+
+        allow update, delete: if false;
+      }
+    }
+
+    // ---------- invites ----------
+
+    // Read is open by token: the counterpart has no account, and the token is the
+    // credential. It carries at least 128 bits of entropy, is single use and expires.
+    // Confirmation itself needs a server-side step (open decision D2), which is why no
+    // client write is permitted here other than creating the invite.
+    match /invites/{token} {
+      allow get: if existing().usedAt == null
+        && existing().expiresAt > request.time;
+
+      allow list: if false; // Tokens must never be enumerable.
+
+      allow create: if signedIn()
+        && isParticipant(get(/databases/$(database)/documents/agreements/$(incoming().agreementId)).data)
+        && incoming().usedAt == null
+        && incoming().expiresAt > request.time;
+
+      allow update, delete: if false;
+    }
+
+    // ---------- default deny ----------
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

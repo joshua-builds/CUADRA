@@ -1,0 +1,87 @@
+name: CI
+
+# Manual for now. Switch the trigger to `push` and `pull_request` once the scaffold is
+# verified: `npm ci`, typecheck, unit tests and build passing, and tests/rules passing
+# against the emulator. See .kiro/specs/data-model-and-security/tasks.md.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck, test and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+        env:
+          VITE_FIREBASE_API_KEY: ci-placeholder
+          VITE_FIREBASE_PROJECT_ID: ci-placeholder
+          VITE_WEBAUTHN_RP_ID: localhost
+
+  rules:
+    name: Firestore and Storage rules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Security rules tests against the emulator
+        run: npx firebase-tools emulators:exec --only firestore,storage "npx vitest run tests/rules"
+
+  guardrails:
+    name: Repository guardrails
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: .kiro must be tracked
+        run: |
+          if ! git ls-files --error-unmatch .kiro/steering/product-rules.md > /dev/null 2>&1; then
+            echo "::error::.kiro is not tracked. Steering and specs are part of the deliverable."
+            exit 1
+          fi
+
+      - name: No .env files committed
+        run: |
+          if git ls-files | grep -E '^\.env($|\.)' | grep -v '^\.env\.example$'; then
+            echo "::error::A real .env file is tracked. Remove it and rotate any exposed value."
+            exit 1
+          fi
+
+      - name: Real payments flag must stay off
+        run: |
+          # git grep skips .git and this file, so the check cannot match its own text.
+          if git grep -nE "VITE_ENABLE_REAL_PAYMENTS[[:space:]]*[:=][[:space:]]*['\"]?true" -- . ':(exclude).github/workflows/ci.yml' ':(exclude)*.md'; then
+            echo "::error::Real payments are out of scope. See .kiro/steering/product-rules.md."
+            exit 1
+          fi

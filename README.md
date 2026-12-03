@@ -1,0 +1,58 @@
+# Cuadra
+
+A fast, verifiable record of what two people agreed on, built for Peru's informal economy.
+
+Most of Peru's workforce is informal and deals are closed by word of mouth. When a price changes at the last minute, neither side can prove what was agreed, and a worker with years of kept deals has nothing a lender can look at. The agreement itself is already valid under Peruvian law (Código Civil, art. 1352). What is missing is proof.
+
+> **Status: architecture scaffold.** Structure, shared contracts and rules are in place. Screens, components and features are stubs for the team to implement. Each area has a spec with a task list in `.kiro/specs/`.
+
+## How it works
+
+1. The creator dictates the deal (what, how much, by when), corrects it, and confirms with the phone's fingerprint through a WebAuthn passkey.
+2. The counterpart opens a WhatsApp link and taps once. No install, no account.
+3. The record gets a content hash, a server timestamp and a hash-chained event log, so any later change is detectable.
+
+## What it is not
+
+Not a notarised contract, and not a digital signature with legal equivalence under Ley 27269. It is admissible evidence and nothing more. Payments in this project are simulated. The rules are in `.kiro/steering/product-rules.md`.
+
+## Stack
+
+React 18, TypeScript (strict), Vite, Tailwind, React Router, Zod, WebAuthn, and Firebase (Auth, Firestore, Storage, App Check, Hosting).
+
+## Run it
+
+Needs Node 20 or later. The emulators also need Java 17 and the Firebase CLI (`npm i -g firebase-tools`).
+
+```bash
+npm install
+# copy .env.example to .env.local and fill in the Firebase values
+npm run emulators   # terminal 1
+npm run seed        # terminal 2: demo agreements
+npm run dev         # terminal 3
+```
+
+## Repository map
+
+`[A]` architect, `[R]` Rogger, `[J]` Josep. The marker is repeated in each file header and means review responsibility, not exclusive write access.
+
+| Path | Owner | What lives there |
+|---|---|---|
+| `.kiro/` | A | Steering, specs, hooks and MCP config |
+| `.github/` | A | CI, deploy, PR template |
+| `src/app`, `src/components`, `src/i18n` | R | Screens, UI components, Spanish and English strings |
+| `src/features/**`, `src/shared/types.ts`, `src/shared/schemas.ts` | J | Domain logic and data contracts |
+| `src/lib`, `src/shared/transitions.ts`, `src/styles` | A | Firebase, App Check, AI, metrics, speech, WebAuthn config, state machine, tokens |
+| `firestore.rules`, `storage.rules`, `tests/rules`, `scripts` | A | Security rules, their tests, demo data |
+
+Screens reach data only through `src/features/api`. See `.kiro/steering/architecture.md`.
+
+## Read next
+
+- `.kiro/steering/`: the rules every contributor and every Kiro session follows.
+- `.kiro/specs/`: what to build, with requirements, design and tasks.
+- `docs/discovery/`: problem, users, legal notes, risks and open decisions (in Spanish).
+
+## License
+
+MIT. See `LICENSE`.

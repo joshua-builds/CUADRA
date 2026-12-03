@@ -1,0 +1,32 @@
+/*
+ * Cuadra design tokens.
+ *
+ * Owner: [A]. Every value here is a product decision, not a preference.
+ * Tailwind reads these through tailwind.config.ts, so changing a token changes
+ * the whole product in one place.
+ */
+:root {
+  /* Brand. Purple reads as "wallet" to Peruvian users without copying any
+     specific provider's identity. */
+  --cuadra-brand: 91 46 155;
+  --cuadra-brand-ink: 62 29 110;
+
+  --cuadra-surface: 246 245 250;
+  --cuadra-ink: 24 22 32;
+  --cuadra-muted: 95 92 110;
+
+  --cuadra-ok: 22 128 85;
+  --cuadra-danger: 178 34 52;
+
+  /* Minimum tap target. 56px, above the 44px floor, because the product is used
+     outdoors, standing up, often with dirty or wet hands. */
+  --cuadra-tap: 3.5rem;
+
+  --cuadra-radius: 1rem;
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --cuadra-muted: 55 52 68;
+  }
+}
