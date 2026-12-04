@@ -1,7 +1,7 @@
 /**
  * Errors raised by the agreement lifecycle.
  *
- * Owner: [J]. They carry codes and field names, never user-facing text and never
+ * Owner: [R]. They carry codes and field names, never user-facing text and never
  * the values a user typed: the screens own the wording (see i18n-voice.md).
  */
 import type { AgreementStatus } from '@/shared/types';

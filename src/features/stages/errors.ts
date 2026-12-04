@@ -1,7 +1,7 @@
 /**
  * Errors raised by stages.
  *
- * Owner: [J]. Codes and statuses only, never user-facing text. Planning errors
+ * Owner: [R]. Codes and statuses only, never user-facing text. Planning errors
  * come from ./validation (StagePlanError) and from ../agreements/errors.
  */
 import type { AgreementStatus, StageStatus } from '@/shared/types';

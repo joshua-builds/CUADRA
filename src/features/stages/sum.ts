@@ -1,7 +1,7 @@
 /**
  * Adding up stage amounts.
  *
- * Owner: [J]. Lives apart from index.ts so validation.ts can use it without a
+ * Owner: [R]. Lives apart from index.ts so validation.ts can use it without a
  * circular import. index.ts re-exports it, so `sumStages` is still reached from
  * the stages module.
  */

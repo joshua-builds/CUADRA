@@ -1,7 +1,7 @@
 /**
  * Errors raised by the event log.
  *
- * Owner: [J]. Codes only, never user-facing text and never the event's content.
+ * Owner: [R]. Codes only, never user-facing text and never the event's content.
  */
 
 /** The agreement's chainHead does not match its stored log. Something is corrupt. */

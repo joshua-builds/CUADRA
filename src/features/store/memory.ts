@@ -1,7 +1,7 @@
 /**
  * In-memory store that stands in for Firestore while the screens are built.
  *
- * Owner: [J]. It plays the server too: it stamps `certifiedAt` when a write
+ * Owner: [R]. It plays the server too: it stamps `certifiedAt` when a write
  * lands, the way firestore.rules does with `request.time`. Nothing is persisted.
  * Reloading the page empties it.
  *
