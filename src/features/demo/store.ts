@@ -142,6 +142,10 @@ export function createAgreement(terms: DraftTerms, unverified: boolean): DemoAgr
   return structuredClone(agreement);
 }
 
+export function listAgreements(): DemoAgreement[] {
+  return [...read().agreements].reverse();
+}
+
 export function getAgreement(id: string): DemoAgreement | undefined {
   const found = read().agreements.find((a) => a.id === id);
   return found ? structuredClone(found) : undefined;
