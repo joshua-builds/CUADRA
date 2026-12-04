@@ -1,0 +1,266 @@
+<!DOCTYPE html><html lang="es" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cuadra — Crear acuerdo</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#005A5B',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#0D7A6F',
+        'on-primary-container': '#D9FFF8',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'error': '#B91C1C',
+        'on-error': '#FFFFFF',
+        'error-container': '#FEE2E2',
+        'on-error-container': '#7F1D1D',
+        'light-surface': '#E8F5F3',
+        'light-on-surface': '#0F2426',
+        'light-on-surface-variant': '#2C474A',
+        'light-glass-fill': '#FFFFFF',
+        'light-outline': '#4A6B6E',
+        'light-outline-variant': '#B8D4D2',
+        'dark-surface': '#06181E',
+        'dark-on-surface': '#F0FDFB',
+        'dark-on-surface-variant': '#B8DAD6',
+        'dark-glass-fill': '#0E2A33',
+        'dark-outline': '#6FA3A0',
+        'dark-outline-variant': '#1E454E',
+      },
+      borderRadius: {
+        'sm': '12px',
+        'DEFAULT': '16px',
+        'md': '20px',
+        'lg': '24px',
+        'xl': '28px',
+        '2xl': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['34px', { lineHeight: '40px', letterSpacing: '-0.3px', fontWeight: '800' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '800' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '800' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-lg': ['19px', { lineHeight: '25px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['17px', { lineHeight: '23px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-md': ['17px', { lineHeight: '25px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['18px', { lineHeight: '22px', letterSpacing: '0.1px', fontWeight: '800' }],
+        'label-md': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '700' }],
+        'label-sm': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '700' }],
+        'mono-sm': ['13px', { lineHeight: '18px', letterSpacing: '0.3px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '280ms',
+        'pulse-gentle': '2000ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'pulse-gentle': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'pulse-gentle': 'ease-in-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;family=Source+Code+Pro:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .liquid-bg { background: linear-gradient(155deg, #D5F0EC 0%, #E7F7F0 48%, #FCEFD8 100%); }
+    .dark .liquid-bg { background: linear-gradient(155deg, #04151B 0%, #07262B 52%, #132128 100%); }
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(28px) saturate(160%);
+      -webkit-backdrop-filter: blur(28px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.5), 0 14px 34px -10px rgba(0, 90, 91, 0.16);
+    }
+    .dark .glass-panel {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.22), 0 16px 38px -10px rgba(0, 0, 0, 0.55);
+    }
+    .glass-btn {
+      background: rgba(255, 255, 255, 0.58);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.45), 0 8px 20px -6px rgba(0, 90, 91, 0.15);
+    }
+    .dark .glass-btn {
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.18), 0 8px 22px -6px rgba(0, 0, 0, 0.5);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+  <div class="relative min-h-[884px] w-full max-w-[390px] mx-auto liquid-bg overflow-hidden flex flex-col justify-between" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <div aria-hidden="true" class="pointer-events-none absolute -top-12 right-0 w-64 h-64 rounded-full bg-primary-container/35 blur-3xl"></div>
+    <div aria-hidden="true" class="pointer-events-none absolute top-72 -left-16 w-72 h-72 rounded-full bg-success/25 blur-3xl"></div>
+    <div aria-hidden="true" class="pointer-events-none absolute bottom-10 right-0 w-56 h-56 rounded-full bg-warning/25 blur-3xl"></div>
+
+    <!-- Header -->
+    <header class="relative z-10 px-5 pt-6 pb-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <a href="../01-inicio/Inicio.html" aria-label="Volver al inicio" class="w-12 h-12 rounded-full glass-btn flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[24px]" aria-hidden="true">arrow_back</span>
+        </a>
+        <div class="flex flex-col">
+          <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg leading-tight">Nuevo acuerdo</h1>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Menos de 1 minuto</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="document.documentElement.classList.toggle(&#39;dark&#39;)" aria-label="Cambiar tema claro u oscuro" class="w-12 h-12 rounded-full glass-btn flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">contrast</span>
+        </button>
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Escuchar esta pantalla" class="w-12 h-12 rounded-full glass-btn flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[24px]" aria-hidden="true">volume_up</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="relative z-10 flex-1 px-5 pb-4 flex flex-col gap-4">
+      <!-- Role Switch -->
+      <section class="flex flex-col gap-2">
+        <span data-design-text-token="title-md" class="font-title text-title-md">¿Quién eres en este trabajo?</span>
+        <div role="radiogroup" aria-label="Tu papel en el trabajo" class="grid grid-cols-2 gap-2 p-1.5 rounded-full glass-panel">
+          <button type="button" id="role-cliente" aria-checked="true" role="radio" onclick="setRole(&#39;cliente&#39;)" class="min-h-[52px] px-3 py-2.5 rounded-full bg-gradient-to-b from-primary-container to-primary text-on-primary font-label text-label-md flex items-center justify-center gap-1.5 shadow-md shadow-primary/25">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">person</span>
+            <span data-design-text-token="label-md">Soy el cliente</span>
+          </button>
+          <button type="button" id="role-trabajador" aria-checked="false" role="radio" onclick="setRole(&#39;trabajador&#39;)" class="min-h-[52px] px-3 py-2.5 rounded-full bg-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md flex items-center justify-center gap-1.5">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">engineering</span>
+            <span data-design-text-token="label-md">Soy el trabajador</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Glass Microphone Card with 3D Sound Waves -->
+      <section class="glass-panel rounded-2xl p-5 flex flex-col items-center text-center gap-3">
+        <button type="button" id="mic-btn" onclick="toggleMic()" aria-label="Cuéntalo con tu voz" class="relative w-44 h-32 rounded-full flex items-center justify-center transition-transform duration-state-change ease-state-change active:scale-95">
+          <svg viewBox="0 0 180 120" class="w-44 h-32" aria-hidden="true">
+            <defs>
+              <linearGradient id="micGlass" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#198754" stop-opacity="0.88"></stop>
+                <stop offset="100%" stop-color="#005A5B" stop-opacity="0.95"></stop>
+              </linearGradient>
+              <linearGradient id="micHighlight" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.65"></stop>
+                <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.05"></stop>
+              </linearGradient>
+            </defs>
+            <!-- Translucent Sound Waves (Teal, Emerald, Amber) -->
+            <path d="M36 42c-7 10-7 26 0 36" fill="none" stroke="#0D7A6F" stroke-width="3.5" stroke-linecap="round" opacity="0.55"></path>
+            <path d="M22 32c-11 16-11 40 0 56" fill="none" stroke="#E07A00" stroke-width="3" stroke-linecap="round" opacity="0.45"></path>
+            <path d="M144 42c7 10 7 26 0 36" fill="none" stroke="#198754" stroke-width="3.5" stroke-linecap="round" opacity="0.55"></path>
+            <path d="M158 32c11 16 11 40 0 56" fill="none" stroke="#E07A00" stroke-width="3" stroke-linecap="round" opacity="0.45"></path>
+            <!-- 3D Glass Sphere -->
+            <circle cx="90" cy="60" r="52" fill="url(#micGlass)" opacity="0.2"></circle>
+            <circle cx="90" cy="60" r="40" fill="url(#micGlass)"></circle>
+            <ellipse cx="78" cy="40" rx="18" ry="10" fill="url(#micHighlight)"></ellipse>
+            <rect x="79" y="34" width="22" height="34" rx="11" fill="#FFFFFF" opacity="0.95"></rect>
+            <path d="M70 58c0 11 9 20 20 20s20-9 20-20" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"></path>
+            <line x1="90" y1="78" x2="90" y2="88" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"></line>
+          </svg>
+        </button>
+        <h2 data-design-text-token="headline-md" id="mic-title" class="font-headline text-headline-md">Cuéntalo con tu voz</h2>
+      </section>
+
+      <!-- Text Redaction Preview & Input -->
+      <section class="flex flex-col gap-2">
+        <label for="acuerdo-texto" data-design-text-token="title-md" class="font-title text-title-md">o escríbelo</label>
+        <textarea id="acuerdo-texto" rows="3" class="w-full rounded-xl glass-panel p-3.5 font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-4 focus:ring-primary/30">Roberto Gómez (tel 912 345 678, DNI 40129834) va a poner el piso de la cocina por $4,500 y pintar por $3,200.</textarea>
+
+        <!-- Redacted Glass Preview -->
+        <div class="glass-panel rounded-xl p-3.5 flex flex-col gap-2">
+          <div class="flex items-center gap-1.5 text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            <span class="material-symbols-outlined text-[18px] text-primary dark:text-on-primary-container" aria-hidden="true">shield</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Ocultamos DNI, teléfono y nombres antes de analizar el texto</span>
+          </div>
+          <p data-design-text-token="body-md" class="font-body text-body-md leading-relaxed">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full glass-btn font-mono text-mono-sm">[NOMBRE]</span>
+            (tel <span class="inline-flex items-center px-2 py-0.5 rounded-full glass-btn font-mono text-mono-sm">[TELEFONO]</span>,
+            DNI <span class="inline-flex items-center px-2 py-0.5 rounded-full glass-btn font-mono text-mono-sm">[DNI]</span>)
+            va a poner el piso de la cocina por $4,500 y pintar por $3,200.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Floating Glass Bottom Dock -->
+    <div class="sticky bottom-4 mx-4 mb-4 p-2.5 rounded-full glass-panel z-20">
+      <a href="../03-revisar-borrador/RevisarBorrador.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full min-h-[64px] px-7 py-4 rounded-full bg-gradient-to-b from-primary-container to-primary text-on-primary font-label text-label-lg flex items-center justify-center gap-2 shadow-lg shadow-primary/30 border border-on-primary/30">
+        <span data-design-text-token="label-lg">Siguiente</span>
+        <span class="material-symbols-outlined text-[24px]" aria-hidden="true">arrow_forward</span>
+      </a>
+    </div>
+  </div>
+
+  <script>
+    function setRole(role) {
+      const c = document.getElementById('role-cliente');
+      const t = document.getElementById('role-trabajador');
+      const activeCls = 'min-h-[52px] px-3 py-2.5 rounded-full bg-gradient-to-b from-primary-container to-primary text-on-primary font-label text-label-md flex items-center justify-center gap-1.5 shadow-md shadow-primary/25';
+      const idleCls = 'min-h-[52px] px-3 py-2.5 rounded-full bg-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md flex items-center justify-center gap-1.5';
+      if (role === 'cliente') {
+        c.className = activeCls; c.setAttribute('aria-checked', 'true');
+        t.className = idleCls; t.setAttribute('aria-checked', 'false');
+      } else {
+        t.className = activeCls; t.setAttribute('aria-checked', 'true');
+        c.className = idleCls; c.setAttribute('aria-checked', 'false');
+      }
+    }
+    function toggleMic() {
+      const title = document.getElementById('mic-title');
+      const active = title.getAttribute('data-rec') === 'true';
+      title.setAttribute('data-rec', active ? 'false' : 'true');
+      title.textContent = active ? 'Cuéntalo con tu voz' : 'Escuchando… toca para parar';
+    }
+  </script>
+
+
+</body></html>
