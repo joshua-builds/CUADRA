@@ -88,7 +88,15 @@ describe('readCorrection', () => {
     expect(readCorrection(text)).toBe(rest);
   });
 
-  it.each(['no', 'no sé', 'pintar la sala', 'sí, está bien', 'nos vemos el lunes'])(
+  it.each([
+    'no',
+    'no sé',
+    'pintar la sala',
+    'sí, está bien',
+    'nos vemos el lunes',
+    'no incluye muebles',
+    'No se incluyen los materiales',
+  ])(
     '"%s" is not a correction',
     (text) => {
       expect(readCorrection(text)).toBeNull();

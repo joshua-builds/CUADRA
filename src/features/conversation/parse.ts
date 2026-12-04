@@ -215,5 +215,7 @@ export function readCorrection(text: string): string | null {
   const rest = (m[1] ?? '').trim();
   // "no" alone, or "no sé", is not a correction.
   if (rest.length === 0 || /^(se|lo se|estoy seguro|me acuerdo)\b/i.test(normalize(rest))) return null;
+  // "no incluye muebles" states what is left out. It is an answer, not a correction.
+  if (/^no\s+(?:se\s+)?(?:incluy\w*|cubr\w*|entra\w*)\b/i.test(normalize(n))) return null;
   return rest;
 }
