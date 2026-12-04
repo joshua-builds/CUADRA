@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import AppShell from '@/components/AppShell';
 import { Link, useNavigate } from 'react-router-dom';
 import BigButton from '@/components/BigButton';
 import Cuadrito from '@/components/Cuadrito';
@@ -35,10 +36,10 @@ const tEs = (key: string, vars?: Record<string, string | number>): string => {
 };
 
 const RING: Record<string, string> = {
-  listening: 'bg-ok text-white shadow-[0_0_0_10px_rgb(22_128_85/0.25)] motion-safe:animate-pulse',
-  processing: 'bg-muted text-white',
-  speaking: 'bg-brand text-white shadow-[0_0_0_10px_rgb(91_46_155/0.2)]',
-  paused: 'bg-black/20 text-ink',
+  listening: 'from-[#22c55e] to-[#15803d] shadow-[0_0_40px_rgba(34,197,94,0.55)]',
+  processing: 'from-[#5f9ea0] to-[#2c474a] shadow-[0_0_30px_rgba(95,158,160,0.4)]',
+  speaking: 'from-[#0d7a6f] to-[#005a5b] shadow-[0_0_40px_rgba(13,122,111,0.55)]',
+  paused: 'from-[#9bb5b3] to-[#6f8f8d]',
 };
 
 const STATE_KEY: Record<string, string> = {
@@ -47,6 +48,14 @@ const STATE_KEY: Record<string, string> = {
   speaking: 'cuadrito.state.speaking',
   paused: 'cuadrito.state.paused',
 };
+
+/** Why the microphone is not working here, so the person (or the demo) knows what to fix. */
+function micReason(): string {
+  if (typeof window !== 'undefined' && !window.isSecureContext) return 'demo.mic.why.insecure';
+  const g = globalThis as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown };
+  if (!g.SpeechRecognition && !g.webkitSpeechRecognition) return 'demo.mic.why.unsupported';
+  return 'demo.mic.why.blocked';
+}
 
 export default function NewRecord() {
   const { t, locale } = useTranslation();
@@ -87,6 +96,20 @@ export default function NewRecord() {
 
   const send = (event: ConversationEvent) => convo.current?.send(event);
   const caption = convo.current?.getCaption() ?? [];
+
+  // Safety net: some browsers never report that a spoken line ended, which would leave the
+  // conversation waiting forever. Only after consent was saved (consent depends on the
+  // notice really being heard, so that one is never skipped), and with time proportional
+  // to the length of the line so a long summary is not cut off.
+  useEffect(() => {
+    if (state.mode !== 'speaking' || state.consent === null) return;
+    const chars = (convo.current?.getCaption() ?? []).join(' ').length;
+    const id = window.setTimeout(
+      () => convo.current?.send({ type: 'SPEECH_DONE', completed: true }),
+      5000 + chars * 90,
+    );
+    return () => window.clearTimeout(id);
+  }, [state.mode, state.caption, state.consent]);
   const { mode } = state;
   const ttsAvailable = typeof window !== 'undefined' && 'speechSynthesis' in window;
   const showMic = mode in RING;
@@ -99,18 +122,22 @@ export default function NewRecord() {
   };
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-5 p-4">
-      <p role="note" className="rounded-xl2 bg-brand/10 p-3 text-base text-brand-ink">
+    <AppShell gap={5}>
+      <p role="note" className="rounded-full bg-amber-100 px-4 py-2 text-center text-sm font-bold text-amber-900">
         {t('constancia.demo')}
       </p>
 
       <div className="flex flex-col items-center gap-3">
-        <Cuadrito mood={mode === 'listening' ? 'listening' : mode === 'speaking' ? 'speaking' : 'idle'} />
-        {caption.map((line, i) => (
-          <p key={i} aria-live="polite" className="text-center text-2xl font-medium leading-snug text-ink">
-            {line}
-          </p>
-        ))}
+        <Cuadrito size={104} mood={mode === 'listening' ? 'listening' : mode === 'speaking' ? 'speaking' : 'idle'} />
+        {caption.length > 0 ? (
+          <div className="glass-panel flex w-full flex-col gap-2 rounded-xl2 p-4" aria-live="polite">
+            {caption.map((line, i) => (
+              <p key={i} className="text-lg font-semibold leading-snug text-ink">
+                {line}
+              </p>
+            ))}
+          </div>
+        ) : null}
       </div>
 
       {mode === 'welcome' ? (
@@ -124,14 +151,23 @@ export default function NewRecord() {
       ) : null}
 
       {showMic ? (
-        <div className="flex flex-col items-center gap-2" aria-live="polite">
-          <div
-            className={['grid h-28 w-28 place-items-center rounded-full text-lg font-semibold', RING[mode]].join(' ')}
-            style={mode === 'listening' ? { transform: `scale(${1 + Math.min(level, 1) * 0.18})` } : undefined}
-          >
-            {t(STATE_KEY[mode] ?? 'cuadrito.state.paused')}
+        <div className="flex flex-col items-center gap-3 py-2" aria-live="polite">
+          <div className="relative grid h-36 w-36 place-items-center">
+            {mode === 'listening' ? (
+              <span aria-hidden="true" className="absolute inset-0 rounded-full bg-ok/30 motion-safe:animate-ping" />
+            ) : null}
+            <div
+              className={['relative grid h-32 w-32 place-items-center rounded-full bg-gradient-to-b text-white transition-transform', RING[mode]].join(' ')}
+              style={mode === 'listening' ? { transform: `scale(${1 + Math.min(level, 1) * 0.18})` } : undefined}
+            >
+              <svg viewBox="0 0 24 24" className="h-14 w-14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="9" y="3" width="6" height="12" rx="3" />
+                <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+              </svg>
+            </div>
           </div>
-          <p className="text-base text-muted">{t('demo.mic.hint')}</p>
+          <p className="text-xl font-bold text-ink">{t(STATE_KEY[mode] ?? 'cuadrito.state.paused')}</p>
+          <p className="text-center text-base text-muted">{t('demo.mic.hint')}</p>
         </div>
       ) : null}
 
@@ -147,6 +183,9 @@ export default function NewRecord() {
 
       {mode === 'text' ? (
         <div className="flex flex-col gap-3">
+          <p role="note" className="rounded-xl2 bg-amber-100 p-3 text-base font-medium text-amber-900">
+            {t(micReason())}
+          </p>
           <input
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -154,7 +193,7 @@ export default function NewRecord() {
               if (e.key === 'Enter') submitText();
             }}
             placeholder={t('cuadrito.textMode.placeholder')}
-            className="min-h-tap rounded-xl2 bg-white px-4 text-xl text-ink ring-1 ring-inset ring-black/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
+            className="min-h-tap field rounded-xl2 px-4 text-xl text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
           />
           <BigButton onClick={submitText}>{t('cuadrito.textMode.send')}</BigButton>
           <BigButton variant="secondary" onClick={() => send({ type: 'CHOOSE_VOICE' })}>
@@ -164,7 +203,7 @@ export default function NewRecord() {
       ) : null}
 
       {mode === 'listening' || mode === 'speaking' || mode === 'processing' ? (
-        <div className="mt-auto flex flex-col gap-3">
+        <div className="mt-auto grid grid-cols-2 gap-3">
           <BigButton variant="secondary" onClick={() => send({ type: 'PAUSE' })}>
             {t('cuadrito.option.pause')}
           </BigButton>
@@ -188,6 +227,6 @@ export default function NewRecord() {
           {t('demo.conv.back')}
         </Link>
       ) : null}
-    </main>
+    </AppShell>
   );
 }
