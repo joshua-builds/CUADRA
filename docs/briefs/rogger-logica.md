@@ -1,4 +1,4 @@
-# Brief: Josep, lógica de dominio
+# Brief: Rogger, lógica de dominio
 
 Lee primero `ONBOARDING.md`.
 
@@ -12,7 +12,7 @@ Salen de `.kiro/steering/`. Léelas completas, en especial `architecture.md` y `
 
 | Regla | Detalle |
 |---|---|
-| Fachada única | Rogger solo llega a tus datos por `src/features/api`. Ahí viven la cola offline, la cadena de hashes y la guarda de transiciones |
+| Fachada única | Josep solo llega a tus datos por `src/features/api`. Ahí viven la cola offline, la cadena de hashes y la guarda de transiciones |
 | Máquina de estados | `src/shared/transitions.ts` es el único grafo válido. Todo cambio de estado pasa por `assertTransition` y se refleja en `firestore.rules` |
 | Zod | Todo lo que cruza una frontera se parsea con Zod |
 | Dinero | Entero en unidades menores más moneda. Nunca `float` |
@@ -40,7 +40,7 @@ Integridad de la evidencia: `contentHash` es SHA-256 sobre los términos seriali
 ## Orden sugerido
 
 1. Revisa `src/shared/types.ts`, `schemas.ts` y `transitions.ts`. Confirma con Joshua cualquier cambio de contrato.
-2. `agreements`: `create`, `get`, `subscribeToMine`. Es lo primero que Rogger necesita para `Home` y `NewRecord`.
+2. `agreements`: `create`, `get`, `subscribeToMine`. Es lo primero que Josep necesita para `Home` y `NewRecord`.
 3. `timeline` y la cadena de hashes, junto con el `contentHash` canónico.
 4. `consent` y `recording`.
 5. `record` (dictado). Revisa antes cómo se conecta con `src/lib/ai.ts`.
@@ -56,7 +56,7 @@ La confirmación de la contraparte, la verificación de passkeys, el borrado de 
 
 Safari en iOS expulsa el almacenamiento y suspende las PWA de forma agresiva, lo que puede romper la cola offline. Pruébalo en un dispositivo real al inicio, no al final.
 
-## Coordinación con Rogger
+## Coordinación con Josep
 
 - Si cambias una firma de `api` o un tipo de `shared/types.ts`, avísale en el mismo PR.
 - Entrega primero lo que desbloquea pantallas: `agreements.create`, `get` y `subscribeToMine`.

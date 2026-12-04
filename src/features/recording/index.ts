@@ -1,12 +1,12 @@
 /**
  * Capturing the voice note and photos.
  *
- * Owner: [J]. Audio plus up to three photos. No mandatory video: it costs the
+ * Owner: [R]. Audio plus up to three photos. No mandatory video: it costs the
  * user data they pay for by the megabyte, it fails without signal, and filming
  * your own face is where people abandon the flow.
  *
  * Everything is compressed on the device before upload and counted against a
- * per-agreement budget. See .kiro/specs/consent-and-recording/.
+ * per-agreement budget. See .kiro/specs/cuadrito-voz/.
  */
 
 export const MAX_AUDIO_SECONDS = 120;
@@ -25,16 +25,16 @@ export interface MediaItem {
 }
 
 export async function startAudio(): Promise<MediaRecorder> {
-  throw new Error('Not implemented: .kiro/specs/consent-and-recording/tasks.md');
+  throw new Error('Not implemented: .kiro/specs/cuadrito-voz/tasks.md');
 }
 
 export async function addPhoto(_file: File): Promise<MediaItem> {
-  throw new Error('Not implemented: .kiro/specs/consent-and-recording/tasks.md');
+  throw new Error('Not implemented: .kiro/specs/cuadrito-voz/tasks.md');
 }
 
 /** Re-encodes to fit the budget. Fails loudly rather than silently uploading 10 MB. */
 export async function compress(_item: MediaItem): Promise<MediaItem> {
-  throw new Error('Not implemented: .kiro/specs/consent-and-recording/tasks.md');
+  throw new Error('Not implemented: .kiro/specs/cuadrito-voz/tasks.md');
 }
 
 export function remainingBudget(items: readonly MediaItem[]): number {

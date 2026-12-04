@@ -16,7 +16,7 @@ const mmss = (s: number) =>
  *
  * Audio, not video. Video costs the user data they pay for by the megabyte, it
  * fails without signal, and filming your own face is where people abandon the
- * flow. See .kiro/specs/consent-and-recording/.
+ * flow. See .kiro/specs/cuadrito-voz/.
  */
 export default function RecordButton({
   onStart,

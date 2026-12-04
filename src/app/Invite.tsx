@@ -5,7 +5,7 @@ import { useTranslation } from '@/i18n';
  *
  * Produces the single-use WhatsApp link for the counterpart. Shows the link state, never the counterpart personal data.
  *
- * Owner: [R]. Screens read and write exclusively through \src/features/api\.
+ * Owner: [J]. Screens read and write exclusively through \src/features/api\.
  * Importing Firebase here is a review blocker. See .kiro/steering/architecture.md.
  */
 export default function Invite() {

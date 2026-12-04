@@ -5,7 +5,7 @@ import { useTranslation } from '@/i18n';
  *
  * Agreement list for the signed-in user plus the primary create action. Yape-style card grid.
  *
- * Owner: [R]. Screens read and write exclusively through \src/features/api\.
+ * Owner: [J]. Screens read and write exclusively through \src/features/api\.
  * Importing Firebase here is a review blocker. See .kiro/steering/architecture.md.
  */
 export default function Home() {

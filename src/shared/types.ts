@@ -1,7 +1,7 @@
 /**
  * Domain types for Cuadra.
  *
- * Owner: [J]. This file is the contract between the screens, the feature modules
+ * Owner: [R]. This file is the contract between the screens, the feature modules
  * and the security rules. Changing it means updating firestore.rules and the
  * rules tests in the same pull request.
  */

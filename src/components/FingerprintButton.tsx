@@ -18,7 +18,7 @@ interface FingerprintButtonProps {
  * What this proves: the same person-and-device that registered the passkey
  * approved this exact record. What it does not prove: who that person is
  * according to their DNI. That is established once, at sign-up.
- * See .kiro/specs/fingerprint-confirmation/.
+ * See .kiro/specs/constancia-y-huella/.
  */
 export default function FingerprintButton({
   onConfirm,

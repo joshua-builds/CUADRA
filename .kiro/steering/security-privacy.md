@@ -49,4 +49,4 @@ Passkeys sync through iCloud and Google Password Manager, so device binding is w
 
 Names, document numbers and phone numbers are redacted before any model call. A model output is a suggestion with a confidence, never a committed value; below the threshold the field stays blank.
 
-Speech-to-text can send raw audio to a third party depending on the engine, which happens before redaction. Choose the engine before claiming on-device redaction. See `.kiro/specs/ai-record/`.
+Speech-to-text can send raw audio to a third party depending on the engine, which happens before redaction. Choose the engine before claiming on-device redaction. See `.kiro/specs/motor-preguntas/`.

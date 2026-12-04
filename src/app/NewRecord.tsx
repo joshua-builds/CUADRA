@@ -3,9 +3,9 @@ import { useTranslation } from '@/i18n';
 /**
  * NewRecord screen.
  *
- * Captures what, how much, when. Voice dictation feeds features/ai-record, user always corrects before continuing.
+ * Captures what, how much, when. Voice dictation feeds features/record, user always corrects before continuing.
  *
- * Owner: [R]. Screens read and write exclusively through \src/features/api\.
+ * Owner: [J]. Screens read and write exclusively through \src/features/api\.
  * Importing Firebase here is a review blocker. See .kiro/steering/architecture.md.
  */
 export default function NewRecord() {

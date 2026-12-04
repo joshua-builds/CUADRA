@@ -6,7 +6,7 @@
  * A missing key is a loud failure in development and a readable fallback in
  * production, never a blank screen.
  *
- * Owner: [R]. See .kiro/steering/i18n-voice.md.
+ * Owner: [J]. See .kiro/steering/i18n-voice.md.
  */
 import en from './en.json';
 import es from './es.json';

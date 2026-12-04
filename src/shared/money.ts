@@ -1,7 +1,7 @@
 /**
  * Money helpers.
  *
- * Owner: [J]. Amounts are integers of minor units (céntimos), never floats.
+ * Owner: [R]. Amounts are integers of minor units (céntimos), never floats.
  */
 import type { Money } from './types';
 
@@ -34,5 +34,5 @@ export function formatMoney({ minorUnits, currency }: Money): string {
  *     Peruvian receipts (see .kiro/steering/i18n-voice.md).
  */
 export function moneyInWords(_value: Money): string {
-  throw new Error('Not implemented: .kiro/specs/record-creation/tasks.md, task 3');
+  throw new Error('Not implemented: .kiro/specs/cuadrito-voz/tasks.md');
 }

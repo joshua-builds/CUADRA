@@ -1,4 +1,4 @@
-# Brief: Rogger, interfaz
+# Brief: Josep, interfaz
 
 Lee primero `ONBOARDING.md`.
 
@@ -65,9 +65,9 @@ Todos en `src/components` y todos son stubs: `BigButton`, `ActionCard`, `MoneyBa
 5. `ConfirmFromLink`, que es la pantalla más importante: la métrica única del producto es si la contraparte confirma.
 6. `AgreementLive`, `Timeline`, `StageBar`, `About` y `NotFound`.
 
-## Cómo avanzar sin esperar a Josep
+## Cómo avanzar sin esperar a Rogger
 
-Las funciones de `src/features/` todavía lanzan `Not implemented`. Mientras tanto, trabaja con datos de ejemplo locales dentro de la pantalla. Cuando Josep entregue la función, reemplazas el dato de ejemplo por la llamada a `api`. Si necesitas algo que `api` no ofrece, pídeselo a Josep y no lo inventes.
+Las funciones de `src/features/` todavía lanzan `Not implemented`. Mientras tanto, trabaja con datos de ejemplo locales dentro de la pantalla. Cuando Rogger entregue la función, reemplazas el dato de ejemplo por la llamada a `api`. Si necesitas algo que `api` no ofrece, pídeselo a Rogger y no lo inventes.
 
 ## Antes de abrir un PR
 
@@ -81,4 +81,4 @@ Las funciones de `src/features/` todavía lanzan `Not implemented`. Mientras tan
 ## Preguntas abiertas para Joshua
 
 - Diseño visual: ¿hay referencias o solo los tokens de `tokens.css`?
-- ¿Quién escribe los textos finales de consentimiento, Rogger o Joshua? Tienen peso legal, no los improvises.
+- ¿Quién escribe los textos finales de consentimiento, Josep o Joshua? Tienen peso legal, no los improvises.

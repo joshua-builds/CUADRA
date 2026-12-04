@@ -35,3 +35,6 @@ coverage/
 # how it was built. Never add .kiro to this file.
 !.kiro/
 !.kiro/**
+
+# Private evaluation data: real or sensitive cases never go to git. Only synthetic cases are versioned elsewhere.
+pruebas/privado/

@@ -3,9 +3,9 @@ import { useTranslation } from '@/i18n';
 /**
  * Recording screen.
  *
- * Audio note plus up to three compressed photos. No mandatory video: see .kiro/specs/consent-and-recording.
+ * Audio note plus up to three compressed photos. No mandatory video: see .kiro/specs/cuadrito-voz.
  *
- * Owner: [R]. Screens read and write exclusively through \src/features/api\.
+ * Owner: [J]. Screens read and write exclusively through \src/features/api\.
  * Importing Firebase here is a review blocker. See .kiro/steering/architecture.md.
  */
 export default function Recording() {
