@@ -4,7 +4,39 @@ A fast, verifiable record of what two people agreed on, built for Peru's informa
 
 Most of Peru's workforce is informal and deals are closed by word of mouth. When a price changes at the last minute, neither side can prove what was agreed, and a worker with years of kept deals has nothing a lender can look at. The agreement itself is already valid under Peruvian law (Código Civil, art. 1352). What is missing is proof.
 
-> **Status: architecture scaffold.** Structure, shared contracts and rules are in place. Screens, components and features are stubs for the team to implement. Each area has a spec with a task list in `.kiro/specs/`.
+> **Status: single-device demo.** The full flow runs in the browser, from talking with Cuadrito to a simulated stage payment, on an in-memory store. Firestore rules, invites and consent are built and tested against the emulator, but the demo screens do not use them yet.
+
+## Demo: run it
+
+Needs Node 20 or later. No Firebase project, no keys and no `.env` file are needed for the demo.
+
+```bash
+npm install
+npm run dev
+```
+
+Open the address Vite prints (for example `http://localhost:5173`) in Chrome, on a phone or a desktop with a microphone.
+
+1. **Welcome.** Tap "Toca para hablar con Cuadrito". Nothing is asked for before that tap.
+2. **Conversation.** Cuadrito reads a short notice aloud, then asks for the microphone. Say for example "quiero pintar la sala y el comedor, cobro 800 soles". It asks at most three questions. Try "te presto 500 soles a interés": it refuses loans. If the microphone is refused, the conversation continues as text with quick-reply buttons.
+3. **Review.** The summary with the amount in digits and in words. "Confirmar" uses a **demo confirmation**, not a fingerprint.
+4. **Invite.** A link and a QR code. "Ver como la otra persona" switches the same phone to the other person.
+5. **The other person.** One tap: "Sí, estoy de acuerdo". The discreet way out: "No quiero confirmar".
+6. **Live agreement.** Stages, "Ya terminé" for the worker, "Aprobar y pagar" for the client, a `SIM-` payment reference and the "Modo demostración" banner.
+
+Two agreements are loaded when the page opens: one already advanced (`/acuerdo/demo-live`) and one waiting for the other person (`/c/demo-fachada`). Reloading the page starts the demo again from them. `npm run seed` is for the Firebase emulator, not for this demo.
+
+### What is real and what is simulated
+
+| Part | In this demo |
+|---|---|
+| Payments | **Simulated.** No money moves. Every payment has a `SIM-` reference and the screen says "Modo demostración". |
+| Fingerprint | **Simulated.** "Confirmar" is labelled "Confirmación de demostración". No passkey is created. The WebAuthn code and its rules exist but are not wired to the screens. |
+| AI | **None is called.** Cuadrito's questions come from plain rules: the agreement catalog, the classifier and the question engine. Cuadrito only writes down what the person said; a price is read only from digits next to a money word. |
+| Voice | **Real, from the browser.** Speech recognition is the browser's own. **In Chrome the audio goes to Google's servers**, and the spoken notice says so before the microphone opens. The voice of Cuadrito is the phone's own text to speech. |
+| Devices | **One device.** Both people use the same phone. The link only works in the same tab. |
+| Server | **Simulated.** The in-memory store stamps the "server" time itself. Nothing is saved: reloading erases everything. |
+| Record | A record of what both people agreed, with an integrity seal. **It is evidence, not a notarised contract and not a certified digital signature.** |
 
 ## How it works
 
@@ -20,7 +52,7 @@ Not a notarised contract, and not a digital signature with legal equivalence und
 
 React 18, TypeScript (strict), Vite, Tailwind, React Router, Zod, WebAuthn, and Firebase (Auth, Firestore, Storage, App Check, Hosting).
 
-## Run it
+## Full stack with the Firebase emulator
 
 Needs Node 20 or later. The emulators also need Java 21 or later (the current Firebase CLI refuses older versions) and the Firebase CLI (`npm i -g firebase-tools`).
 
@@ -30,7 +62,7 @@ npm install
 npm run emulators   # terminal 1
 npm run seed        # terminal 2: demo agreements
 npm run dev         # terminal 3
-```n
+```
 `npm run seed` prints a single-use counterpart link for the `demo-waiting` agreement. Open it in a private window to try the counterpart flow: one tap to confirm, or "No quiero confirmar".
 
 Security rules tests run against the emulator, not a real project: `npm run test:rules`. `npm test` runs the rest and needs no emulator.
