@@ -8,25 +8,35 @@
 :root {
   /* Brand. Purple reads as "wallet" to Peruvian users without copying any
      specific provider's identity. */
-  --cuadra-brand: 91 46 155;
-  --cuadra-brand-ink: 62 29 110;
+  --cuadra-brand: 0 90 91;
+  --cuadra-brand-ink: 0 62 63;
 
-  --cuadra-surface: 246 245 250;
-  --cuadra-ink: 24 22 32;
-  --cuadra-muted: 95 92 110;
+  --cuadra-surface: 232 245 243;
+  --cuadra-ink: 15 36 38;
+  --cuadra-muted: 44 71 74;
 
-  --cuadra-ok: 22 128 85;
-  --cuadra-danger: 178 34 52;
+  --cuadra-ok: 21 128 61;
+  --cuadra-danger: 185 28 28;
 
-  /* Minimum tap target. 56px, above the 44px floor, because the product is used
+  /* Minimum tap target. 64px, well above the 44px floor, because the product is used
      outdoors, standing up, often with dirty or wet hands. */
-  --cuadra-tap: 3.5rem;
+  --cuadra-tap: 4rem;
 
-  --cuadra-radius: 1rem;
+  --cuadra-radius: 1.5rem;
 }
 
 @media (prefers-contrast: more) {
   :root {
     --cuadra-muted: 55 52 68;
   }
+}
+/* Dark theme, from the Stitch design system. Toggled by the class "dark" on <html>. */
+.dark {
+  --cuadra-brand: 94 234 212;
+  --cuadra-brand-ink: 153 246 228;
+  --cuadra-surface: 6 24 30;
+  --cuadra-ink: 240 253 251;
+  --cuadra-muted: 184 218 214;
+  --cuadra-ok: 74 222 128;
+  --cuadra-danger: 252 165 165;
 }
