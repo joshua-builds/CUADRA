@@ -10,7 +10,8 @@
  *     listAgreementsFor, onStoreChange, newId, now, subscribeLive and the event log
  *     functions (getEvents, listEventsFor, commitEvent, commitChange,
  *     commitNewAgreement, onEventsChange) and the stage functions (getStage,
- *     listStagesFor, replaceStages, putStage, commitStageChange, onStagesChange).
+ *     listStagesFor, replaceStages, putStage, commitStageChange, commitPlan,
+ *     onStagesChange).
  *   - what only tests and the future Auth wiring use: setCurrentUser, setClock,
  *     setLatency, seedAgreements, resetStore. They are not part of src/features/api.
  *
@@ -233,6 +234,51 @@ export function replaceStages(agreementId: string, plan: readonly Stage[]): void
   }
   for (const stage of valid) stages.set(stage.id, stage);
   notifyStages(agreementId);
+}
+
+/**
+ * Replaces the whole stage plan of an agreement and appends its event in a single
+ * step. `next` must already carry the event's hash as its `chainHead`.
+ *
+ * Everything is checked before anything is written, so if the event, the agreement
+ * or any stage is invalid, the old plan stays exactly as it was. `snapshot` works as
+ * in commitChange: if the stored agreement is no longer that object, nothing is
+ * written and the answer is false, and the caller reads again and retries.
+ */
+export function commitPlan(
+  snapshot: Agreement,
+  next: Agreement,
+  plan: readonly Stage[],
+  event: AgreementEvent,
+): boolean {
+  if (agreements.get(snapshot.id) !== snapshot) return false;
+  const log = events.get(snapshot.id) ?? [];
+  if (
+    next.id !== snapshot.id ||
+    event.agreementId !== snapshot.id ||
+    next.chainHead !== event.hash ||
+    event.seq !== log.length + 1 ||
+    event.prevHash !== snapshot.chainHead
+  ) {
+    throw new Error('The change does not extend the chain.');
+  }
+  const validPlan: Stage[] = plan.map((stage) => stageSchema.parse(stage));
+  if (validPlan.some((stage) => stage.agreementId !== snapshot.id)) {
+    throw new Error('Every stage must belong to the agreement being planned.');
+  }
+  const validNext: Agreement = agreementSchema.parse(next);
+
+  // Nothing below can fail: everything was validated above.
+  agreements.set(validNext.id, validNext);
+  for (const [id, stage] of [...stages]) {
+    if (stage.agreementId === snapshot.id) stages.delete(id);
+  }
+  for (const stage of validPlan) stages.set(stage.id, stage);
+  events.set(snapshot.id, [...log, structuredClone(event)]);
+  notify();
+  notifyEvents(snapshot.id);
+  notifyStages(snapshot.id);
+  return true;
 }
 
 /** Validates, stores and announces one stage, with no event. */

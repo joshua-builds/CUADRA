@@ -20,6 +20,9 @@ import {
 } from '@/features/stages';
 import {
   NotSignedInError,
+  commitPlan,
+  getAgreement,
+  getEvents,
   resetStore,
   seedAgreements,
   seedStages,
@@ -35,6 +38,7 @@ import type {
   AgreementStatus,
   DraftTerms,
   Money,
+  Role,
   Stage,
   StageStatus,
 } from '@/shared/types';
@@ -58,6 +62,9 @@ const plan: StageInput[] = [
   { title: 'Levantar el muro', amount: pen(120_000), dueDate: '2026-01-20' },
   { title: 'Acabado', amount: pen(80_000), dueDate: null },
 ];
+
+/** [R] The role that may make a change to `to`: the client pays, anyone else is the provider. */
+const roleFor = (to: StageStatus): Role => (to === 'paid' ? 'client' : 'provider');
 
 const ALL_STAGE_STATUSES = Object.keys(STAGE_TRANSITIONS) as StageStatus[];
 const ALL_AGREEMENT_STATUSES = Object.keys(AGREEMENT_TRANSITIONS) as AgreementStatus[];
@@ -252,13 +259,182 @@ describe('planStages', () => {
     }
   });
 
-  it('leaves the agreement and its chain untouched, because no event kind exists for it', async () => {
+  it('records a stages_planned event in the same step as the plan', async () => {
     const doc = await draft();
     const before = await snapshot(doc.id);
     await stages.planStages(doc.id, plan);
     const after = await snapshot(doc.id);
-    expect(after.doc).toEqual(before.doc);
-    expect(after.log).toEqual(before.log);
+
+    expect(after.log.map((e) => e.kind)).toEqual(['created', 'stages_planned']);
+    const event = after.log[1]!;
+    expect(event).toMatchObject({
+      seq: 2,
+      actorUid: CREATOR.uid,
+      prevHash: before.doc.chainHead,
+      summary: 'Se definieron 3 etapas.',
+    });
+    expect(event.certifiedAt!).toBeGreaterThan(event.declaredAt);
+    expect(after.doc.chainHead).toBe(event.hash);
+    expect(after.doc.updatedAt).toBe(event.certifiedAt);
+    expect(after.stages).toHaveLength(3);
+    await expectValidChain(doc.id);
+  });
+
+  it('leaves the rest of the agreement as it was', async () => {
+    const doc = await draft();
+    const before = (await agreements.get(doc.id))!;
+    await stages.planStages(doc.id, plan);
+    const after = (await agreements.get(doc.id))!;
+    expect({ ...after, chainHead: null, updatedAt: 0 }).toEqual({
+      ...before,
+      chainHead: null,
+      updatedAt: 0,
+    });
+  });
+
+  it('says "1 etapa" for a single stage', async () => {
+    const doc = await draft();
+    await stages.planStages(doc.id, [{ title: 'Todo junto', amount: pen(300_000), dueDate: null }]);
+    expect((await readLog(doc.id)).at(-1)?.summary).toBe('Se definió 1 etapa.');
+  });
+
+  it('adds one more event each time the plan is replaced', async () => {
+    const doc = await draft();
+    await stages.planStages(doc.id, plan);
+    await stages.planStages(doc.id, [{ title: 'Todo junto', amount: pen(300_000), dueDate: null }]);
+    const { log, stages: list } = await snapshot(doc.id);
+    expect(log.map((e) => e.kind)).toEqual(['created', 'stages_planned', 'stages_planned']);
+    expect(list.map((s) => s.title)).toEqual(['Todo junto']);
+    await expectValidChain(doc.id);
+  });
+
+  it('shows subscribers the new stages and the event together', async () => {
+    const doc = await draft();
+    const seenStages: number[] = [];
+    const seenEvents: string[][] = [];
+    const stopStages = stages.subscribe(doc.id, (list) => seenStages.push(list.length));
+    const stopLog = timeline.subscribe(doc.id, (events) => seenEvents.push(events.map((e) => e.kind)));
+    await flush();
+    await stages.planStages(doc.id, plan);
+    await flush();
+    stopStages();
+    stopLog();
+    expect(seenStages.at(-1)).toBe(3);
+    expect(seenEvents.at(-1)).toEqual(['created', 'stages_planned']);
+  });
+
+  describe('atomicity: the plan and its event land together or not at all', () => {
+    it('keeps the earlier plan when the event cannot be recorded', async () => {
+      const doc = await seededAgreement('draft', { chainHead: 'a'.repeat(64) });
+      const old = seededStage(doc.id, 'pending');
+      const before = await snapshot(doc.id);
+
+      await expect(stages.planStages(doc.id, plan)).rejects.toBeInstanceOf(
+        timeline.ChainInconsistentError,
+      );
+
+      const after = await snapshot(doc.id);
+      expect(after.stages).toEqual(before.stages);
+      expect(after.stages.map((s) => s.id)).toEqual([old.id]);
+      expect(after.doc).toEqual(before.doc);
+      expect(after.log).toEqual(before.log);
+    });
+
+    it('writes nothing when the chain step is refused at the store', async () => {
+      const doc = await draft();
+      await stages.planStages(doc.id, plan);
+      const before = await snapshot(doc.id);
+      const stored = getAgreement(doc.id)!;
+      const last = getEvents(doc.id).at(-1)!;
+      const planned = (await readStages(doc.id)).map((s) => ({ ...s, title: 'Otro plan' }));
+      const goodEvent: AgreementEvent = {
+        ...last,
+        id: 'evt_x',
+        seq: last.seq + 1,
+        prevHash: last.hash,
+        hash: 'c'.repeat(64),
+      };
+      const next = { ...stored, chainHead: goodEvent.hash };
+
+      // A seq that does not follow the log, a head that does not match the event, and
+      // a stage that does not pass its schema: each is refused and none writes anything.
+      const refused = [
+        () => commitPlan(stored, next, planned, { ...goodEvent, seq: last.seq + 5 }),
+        () => commitPlan(stored, { ...next, chainHead: 'd'.repeat(64) }, planned, goodEvent),
+        () => commitPlan(stored, next, [{ ...planned[0]!, order: 99 }], goodEvent),
+        () => commitPlan(stored, next, [{ ...planned[0]!, agreementId: 'agr_other' }], goodEvent),
+      ];
+      for (const attempt of refused) expect(attempt).toThrow();
+
+      const after = await snapshot(doc.id);
+      expect(after.stages).toEqual(before.stages);
+      expect(after.doc).toEqual(before.doc);
+      expect(after.log).toEqual(before.log);
+    });
+
+    it('writes nothing when the agreement changed after the plan was prepared', async () => {
+      const doc = await draft();
+      await stages.planStages(doc.id, plan);
+      const stale = getAgreement(doc.id)!;
+      await timeline.append({
+        agreementId: doc.id,
+        kind: 'note_added',
+        summary: 'Una aclaración.',
+        actorUid: CREATOR.uid,
+        declaredAt: 1_800_000_000_000,
+      });
+      const before = await snapshot(doc.id);
+      const last = before.log.at(-1)!;
+      const event: AgreementEvent = {
+        ...last,
+        id: 'evt_x',
+        seq: last.seq + 1,
+        prevHash: last.hash,
+        hash: 'c'.repeat(64),
+      };
+
+      const written = commitPlan(stale, { ...stale, chainHead: event.hash }, [], event);
+
+      expect(written).toBe(false);
+      expect(await snapshot(doc.id)).toEqual(before);
+    });
+
+    it('keeps one valid chain and one whole plan when two plans are made at the same time', async () => {
+      const doc = await draft();
+      const other = [
+        { title: 'Primera mitad', amount: pen(150_000), dueDate: null },
+        { title: 'Segunda mitad', amount: pen(150_000), dueDate: null },
+      ];
+      const results = await Promise.allSettled([
+        stages.planStages(doc.id, plan),
+        stages.planStages(doc.id, other),
+      ]);
+      expect(results.every((r) => r.status === 'fulfilled')).toBe(true);
+
+      const { log, stages: list } = await snapshot(doc.id);
+      expect(log.map((e) => e.kind)).toEqual(['created', 'stages_planned', 'stages_planned']);
+      // The stored plan is one of the two, never a mix.
+      const titles = list.map((s) => s.title);
+      expect([plan.map((s) => s.title), other.map((s) => s.title)]).toContainEqual(titles);
+      expect(sumStages(list)).toEqual(TOTAL);
+      await expectValidChain(doc.id);
+    });
+
+    it('never records a plan after the signature, whichever lands first', async () => {
+      const doc = await seededAgreement('in_review');
+      await Promise.allSettled([
+        stages.planStages(doc.id, plan),
+        agreements.transition(doc.id, 'in_review', 'signed'),
+      ]);
+      const { doc: stored, log, stages: list } = await snapshot(doc.id);
+      expect(stored.status).toBe('signed');
+      const signedAt = log.findIndex((e) => e.kind === 'signed');
+      expect(signedAt).toBeGreaterThanOrEqual(0);
+      expect(log.slice(signedAt + 1).some((e) => e.kind === 'stages_planned')).toBe(false);
+      // The plan and its event come together: one exists exactly when the other does.
+      expect(list.length > 0).toBe(log.some((e) => e.kind === 'stages_planned'));
+      await expectValidChain(doc.id);
+    });
   });
 
   describe('rejections', () => {
@@ -352,7 +528,7 @@ describe('subscribe', () => {
     await flush();
     await walkToActive(doc.id);
     await flush();
-    await stages.setStatus(planned[0]!.id, 'pending', 'in_progress');
+    await stages.setStatus(planned[0]!.id, 'pending', 'in_progress', 'provider');
     await flush();
     stop();
 
@@ -403,18 +579,23 @@ describe('subscribe', () => {
 });
 
 describe('setStatus: the happy path', () => {
-  it('delivers and pays a stage, records both events, and the chain verifies against chainHead', async () => {
+  it('starts, delivers and pays a stage, records each step, and the chain verifies against chainHead', async () => {
     const { doc, planned } = await activeAgreementWithPlan();
     const id = planned[0]!.id;
     const eventsBefore = (await readLog(doc.id)).length;
 
-    expect((await stages.setStatus(id, 'pending', 'in_progress')).status).toBe('in_progress');
-    expect((await stages.setStatus(id, 'in_progress', 'delivered')).status).toBe('delivered');
-    expect((await stages.setStatus(id, 'delivered', 'paid')).status).toBe('paid');
+    expect((await stages.setStatus(id, 'pending', 'in_progress', 'provider')).status).toBe('in_progress');
+    expect((await stages.setStatus(id, 'in_progress', 'delivered', 'provider')).status).toBe('delivered');
+    // Paying is not done with setStatus: simulatePayment pays and stores the reference.
+    expect(await stages.simulatePayment(id, 'client')).toMatch(/^SIM-/);
 
     const { doc: stored, log, stages: list } = await snapshot(doc.id);
     expect(list[0]?.status).toBe('paid');
-    expect(log.slice(eventsBefore).map((e) => e.kind)).toEqual(['stage_delivered', 'stage_paid']);
+    expect(log.slice(eventsBefore).map((e) => e.kind)).toEqual([
+      'stage_started',
+      'stage_delivered',
+      'stage_paid',
+    ]);
     expect(stored.chainHead).toBe(log.at(-1)?.hash);
     await expectValidChain(doc.id);
   });
@@ -422,9 +603,9 @@ describe('setStatus: the happy path', () => {
   it('writes a readable line that names the stage and says the payment is simulated', async () => {
     const { doc, planned } = await activeAgreementWithPlan();
     const id = planned[1]!.id;
-    await stages.setStatus(id, 'pending', 'in_progress');
-    await stages.setStatus(id, 'in_progress', 'delivered');
-    await stages.setStatus(id, 'delivered', 'paid');
+    await stages.setStatus(id, 'pending', 'in_progress', 'provider');
+    await stages.setStatus(id, 'in_progress', 'delivered', 'provider');
+    await stages.simulatePayment(id, 'client');
 
     const summaries = (await readLog(doc.id)).slice(-2).map((e) => e.summary);
     expect(summaries).toEqual([
@@ -439,9 +620,9 @@ describe('setStatus: the happy path', () => {
   it('writes the stage and the event as one step', async () => {
     const { doc, planned } = await activeAgreementWithPlan();
     const id = planned[0]!.id;
-    await stages.setStatus(id, 'pending', 'in_progress');
+    await stages.setStatus(id, 'pending', 'in_progress', 'provider');
     const before = await snapshot(doc.id);
-    await stages.setStatus(id, 'in_progress', 'delivered');
+    await stages.setStatus(id, 'in_progress', 'delivered', 'provider');
     const after = await snapshot(doc.id);
 
     const event = after.log.at(-1)!;
@@ -460,8 +641,8 @@ describe('setStatus: the happy path', () => {
   it('leaves the agreement status and content hash alone', async () => {
     const { doc, planned } = await activeAgreementWithPlan();
     const id = planned[0]!.id;
-    await stages.setStatus(id, 'pending', 'in_progress');
-    await stages.setStatus(id, 'in_progress', 'delivered');
+    await stages.setStatus(id, 'pending', 'in_progress', 'provider');
+    await stages.setStatus(id, 'in_progress', 'delivered', 'provider');
     const stored = (await agreements.get(doc.id))!;
     expect(stored.status).toBe('active');
     expect(stored.contentHash).toBe(doc.contentHash);
@@ -469,7 +650,7 @@ describe('setStatus: the happy path', () => {
 
   it('keeps stages independent of each other', async () => {
     const { doc, planned } = await activeAgreementWithPlan();
-    await stages.setStatus(planned[1]!.id, 'pending', 'in_progress');
+    await stages.setStatus(planned[1]!.id, 'pending', 'in_progress', 'provider');
     expect((await readStages(doc.id)).map((s) => s.status)).toEqual([
       'pending',
       'in_progress',
@@ -481,72 +662,182 @@ describe('setStatus: the happy path', () => {
     const doc = await seededAgreement('active');
     const stage = seededStage(doc.id, 'delivered');
     setCurrentUser(COUNTERPART);
-    await stages.setStatus(stage.id, 'delivered', 'paid');
+    await stages.simulatePayment(stage.id, 'client');
     const log = await readLog(doc.id);
     expect(log[0]).toMatchObject({ kind: 'stage_paid', actorUid: COUNTERPART.uid });
     await expectValidChain(doc.id);
   });
 
-  it('does not set a payment reference, which simulatePayment owns', async () => {
+  it('refuses to pay with setStatus, so a paid stage always has its SIM- reference', async () => {
     const doc = await seededAgreement('active');
     const stage = seededStage(doc.id, 'delivered');
-    const paid = await stages.setStatus(stage.id, 'delivered', 'paid');
-    expect(paid.simulatedPaymentRef).toBeNull();
+    const before = await snapshot(doc.id);
+    await expect(stages.setStatus(stage.id, 'delivered', 'paid', 'client')).rejects.toBeInstanceOf(
+      stages.UseSimulatePaymentError,
+    );
+    expect(await snapshot(doc.id)).toEqual(before);
+
+    await stages.simulatePayment(stage.id, 'client');
+    const [paid] = await readStages(doc.id);
+    expect(paid?.status).toBe('paid');
+    expect(paid?.simulatedPaymentRef).toMatch(/^SIM-/);
   });
 });
 
-describe('setStatus: which changes record an event', () => {
-  const recorded: [StageStatus, StageStatus, AgreementEvent['kind']][] = [
+describe('setStatus: every change records its own kind', () => {
+  // Every move STAGE_TRANSITIONS allows, with the event it must leave.
+  const expected: [StageStatus, StageStatus, AgreementEvent['kind']][] = [
+    ['pending', 'in_progress', 'stage_started'],
+    ['pending', 'disputed', 'stage_disputed'],
     ['in_progress', 'delivered', 'stage_delivered'],
+    ['in_progress', 'disputed', 'stage_disputed'],
     ['delivered', 'paid', 'stage_paid'],
+    ['delivered', 'disputed', 'stage_disputed'],
+    ['paid', 'disputed', 'stage_disputed'],
+    ['disputed', 'in_progress', 'stage_dispute_resolved'],
+    ['disputed', 'delivered', 'stage_dispute_resolved'],
+    ['disputed', 'paid', 'stage_dispute_resolved'],
   ];
 
-  it('records the expected kind and agrees with stageEventKindFor', async () => {
-    for (const [from, to, kind] of recorded) {
+  it('lists every move the stage state machine allows, and no other', () => {
+    const allowed: string[] = [];
+    for (const from of ALL_STAGE_STATUSES) {
+      for (const to of ALL_STAGE_STATUSES) {
+        if (canTransitionStage(from, to)) allowed.push(`${from} -> ${to}`);
+      }
+    }
+    expect(expected.map(([from, to]) => `${from} -> ${to}`).sort()).toEqual(allowed.sort());
+  });
+
+  it('gives every allowed move an event, and no event to a move that is not allowed', () => {
+    for (const from of ALL_STAGE_STATUSES) {
+      for (const to of ALL_STAGE_STATUSES) {
+        const kind = stageEventKindFor(from, to);
+        if (canTransitionStage(from, to)) expect(kind, `${from} -> ${to}`).not.toBeNull();
+        else expect(kind, `${from} -> ${to}`).toBeNull();
+      }
+    }
+  });
+
+  /**
+   * [R] Makes one move the way the module allows it: paying goes through
+   * simulatePayment, everything else through setStatus. Moving a disputed stage
+   * straight to paid is not possible (see the test below).
+   */
+  async function moveAs(stageId: string, from: StageStatus, to: StageStatus): Promise<void> {
+    if (to === 'paid') await stages.simulatePayment(stageId, 'client');
+    else await stages.setStatus(stageId, from, to, roleFor(to));
+  }
+  const reachable = expected.filter(([from, to]) => !(from === 'disputed' && to === 'paid'));
+
+  it('records the expected kind for every move, with a valid chain', async () => {
+    for (const [from, to, kind] of reachable) {
       const doc = await seededAgreement('active');
       const stage = seededStage(doc.id, from);
-      await stages.setStatus(stage.id, from, to);
-      expect((await readLog(doc.id)).map((e) => e.kind), `${from} -> ${to}`).toEqual([kind]);
-      expect(stageEventKindFor(from, to)).toBe(kind);
+      await moveAs(stage.id, from, to);
+      const { doc: stored, log, stages: list } = await snapshot(doc.id);
+      expect(log.map((e) => e.kind), `${from} -> ${to}`).toEqual([kind]);
+      expect(list[0]?.status, `${from} -> ${to}`).toBe(to);
+      expect(stored.chainHead, `${from} -> ${to}`).toBe(log[0]?.hash);
       await expectValidChain(doc.id);
     }
   });
 
-  // KNOWN GAP. These changes are allowed but write no event, because AgreementEvent
-  // has no kind that clearly fits them. When one is decided, move the change to
-  // `recorded` above and this test fails until the list is updated.
-  it('lists the changes that still record nothing', () => {
-    const unrecorded: string[] = [];
-    for (const from of ALL_STAGE_STATUSES) {
-      for (const to of ALL_STAGE_STATUSES) {
-        if (canTransitionStage(from, to) && stageEventKindFor(from, to) === null) {
-          unrecorded.push(`${from} -> ${to}`);
-        }
-      }
-    }
-    expect(unrecorded.sort()).toEqual(
-      [
-        'pending -> in_progress',
-        'pending -> disputed',
-        'in_progress -> disputed',
-        'delivered -> disputed',
-        'paid -> disputed',
-        'disputed -> in_progress',
-        'disputed -> delivered',
-        'disputed -> paid',
-      ].sort(),
-    );
+  it('agrees with stageEventKindFor', () => {
+    for (const [from, to, kind] of expected) expect(stageEventKindFor(from, to)).toBe(kind);
   });
 
-  it('still changes the stage for those, without touching the chain', async () => {
+  it('writes a readable line that names the stage, in Spanish, without banned words', async () => {
+    const seen: string[] = [];
+    for (const [from, to] of reachable) {
+      const doc = await seededAgreement('active');
+      const stage = seededStage(doc.id, from, 2);
+      await moveAs(stage.id, from, to);
+      seen.push((await readLog(doc.id))[0]!.summary);
+    }
+    for (const summary of seen) {
+      expect(summary).toMatch(/etapa 3[.]$/);
+      expect(summary).not.toMatch(/contrato|firma|validez|hash|blockchain/i);
+    }
+  });
+
+  it('keeps a dispute and its resolution as two different kinds', async () => {
+    const doc = await seededAgreement('active');
+    const stage = seededStage(doc.id, 'in_progress');
+    await stages.setStatus(stage.id, 'in_progress', 'disputed', 'provider');
+    await stages.setStatus(stage.id, 'disputed', 'in_progress', 'provider');
+    expect((await readLog(doc.id)).map((e) => e.kind)).toEqual([
+      'stage_disputed',
+      'stage_dispute_resolved',
+    ]);
+    await expectValidChain(doc.id);
+  });
+
+  it('records a whole stage life in order, and the chain verifies against chainHead', async () => {
     const doc = await seededAgreement('active');
     const stage = seededStage(doc.id, 'pending');
-    await stages.setStatus(stage.id, 'pending', 'disputed');
-    const after = await snapshot(doc.id);
-    expect(after.stages[0]?.status).toBe('disputed');
-    expect(after.log).toEqual([]);
-    expect(after.doc.chainHead).toBeNull();
+    // A disputed stage goes back to `delivered` first and is then paid.
+    const path: StageStatus[] = [
+      'pending', 'in_progress', 'disputed', 'delivered', 'paid', 'disputed', 'delivered', 'paid',
+    ];
+    for (let i = 0; i < path.length - 1; i += 1) {
+      await moveAs(stage.id, path[i]!, path[i + 1]!);
+    }
+    const { log, stages: list } = await snapshot(doc.id);
+    expect(list[0]?.status).toBe('paid');
+    expect(list[0]?.simulatedPaymentRef).toMatch(/^SIM-/);
+    expect(log.map((e) => e.kind)).toEqual([
+      'stage_started',
+      'stage_disputed',
+      'stage_dispute_resolved',
+      'stage_paid',
+      'stage_disputed',
+      'stage_dispute_resolved',
+      'stage_paid',
+    ]);
+    expect(log.map((e) => e.seq)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    await expectValidChain(doc.id);
   });
+
+  it('pays a disputed stage in two steps, since setStatus never moves a stage to paid', async () => {
+    const doc = await seededAgreement('active');
+    const stage = seededStage(doc.id, 'disputed');
+    const before = await snapshot(doc.id);
+
+    // Straight to paid is refused, with either role, and nothing changes.
+    for (const role of ['provider', 'client'] as const) {
+      await expect(stages.setStatus(stage.id, 'disputed', 'paid', role)).rejects.toBeInstanceOf(
+        stages.UseSimulatePaymentError,
+      );
+    }
+    expect(await snapshot(doc.id)).toEqual(before);
+
+    // simulatePayment pays only a delivered stage, so a disputed one is refused too.
+    await expect(stages.simulatePayment(stage.id, 'client')).rejects.toBeInstanceOf(
+      stages.StaleStageStatusError,
+    );
+    expect(await snapshot(doc.id)).toEqual(before);
+
+    // The way through: resolve to delivered, then pay.
+    await stages.setStatus(stage.id, 'disputed', 'delivered', 'provider');
+    const ref = await stages.simulatePayment(stage.id, 'client');
+    const { log, stages: list } = await snapshot(doc.id);
+    expect(log.map((e) => e.kind)).toEqual(['stage_dispute_resolved', 'stage_paid']);
+    expect(list[0]).toMatchObject({ status: 'paid', simulatedPaymentRef: ref });
+    await expectValidChain(doc.id);
+  });
+
+  it('refuses setStatus to paid from delivered and from disputed, with a typed error that points to simulatePayment', async () => {
+    for (const from of ['delivered', 'disputed'] as const) {
+      const doc = await seededAgreement('active');
+      const stage = seededStage(doc.id, from);
+      const attempt = stages.setStatus(stage.id, from, 'paid', 'client');
+      await expect(attempt, from).rejects.toBeInstanceOf(stages.UseSimulatePaymentError);
+      await expect(attempt).rejects.toMatchObject({ name: 'UseSimulatePaymentError', from });
+      await expect(attempt).rejects.toThrow(/simulatePayment/);
+    }
+  });
+
 });
 
 describe('setStatus: rejections record nothing', () => {
@@ -571,7 +862,7 @@ describe('setStatus: rejections record nothing', () => {
         if (canTransitionStage(from, to)) continue;
         await expectNothingRecorded(
           doc.id,
-          () => stages.setStatus(stage.id, from, to),
+          () => stages.setStatus(stage.id, from, to, roleFor(to)),
           InvalidStageTransitionError,
         );
       }
@@ -579,7 +870,7 @@ describe('setStatus: rejections record nothing', () => {
   });
 
   it('checks the state machine before looking anything up', async () => {
-    await expect(stages.setStatus('nope', 'pending', 'paid')).rejects.toBeInstanceOf(
+    await expect(stages.setStatus('nope', 'pending', 'paid', 'client')).rejects.toBeInstanceOf(
       InvalidStageTransitionError,
     );
   });
@@ -589,10 +880,10 @@ describe('setStatus: rejections record nothing', () => {
     const stage = seededStage(doc.id, 'delivered');
     await expectNothingRecorded(
       doc.id,
-      () => stages.setStatus(stage.id, 'in_progress', 'delivered'),
+      () => stages.setStatus(stage.id, 'in_progress', 'delivered', 'provider'),
       StaleStageStatusError,
     );
-    await expect(stages.setStatus(stage.id, 'in_progress', 'delivered')).rejects.toMatchObject({
+    await expect(stages.setStatus(stage.id, 'in_progress', 'delivered', 'provider')).rejects.toMatchObject({
       expected: 'in_progress',
       actual: 'delivered',
     });
@@ -604,7 +895,7 @@ describe('setStatus: rejections record nothing', () => {
       const stage = seededStage(doc.id, 'in_progress');
       await expectNothingRecorded(
         doc.id,
-        () => stages.setStatus(stage.id, 'in_progress', 'delivered'),
+        () => stages.setStatus(stage.id, 'in_progress', 'delivered', 'provider'),
         AgreementNotActiveError,
       );
     }
@@ -613,13 +904,13 @@ describe('setStatus: rejections record nothing', () => {
   it('reports which status blocked it', async () => {
     const doc = await seededAgreement('disputed');
     const stage = seededStage(doc.id, 'in_progress');
-    await expect(stages.setStatus(stage.id, 'in_progress', 'delivered')).rejects.toMatchObject({
+    await expect(stages.setStatus(stage.id, 'in_progress', 'delivered', 'provider')).rejects.toMatchObject({
       status: 'disputed',
     });
   });
 
   it('treats an unknown stage as not found', async () => {
-    await expect(stages.setStatus('nope', 'pending', 'in_progress')).rejects.toBeInstanceOf(
+    await expect(stages.setStatus('nope', 'pending', 'in_progress', 'provider')).rejects.toBeInstanceOf(
       StageNotFoundError,
     );
   });
@@ -629,7 +920,7 @@ describe('setStatus: rejections record nothing', () => {
     const stage = seededStage(doc.id, 'in_progress');
     const before = await snapshot(doc.id);
     setCurrentUser(STRANGER);
-    await expect(stages.setStatus(stage.id, 'in_progress', 'delivered')).rejects.toBeInstanceOf(
+    await expect(stages.setStatus(stage.id, 'in_progress', 'delivered', 'provider')).rejects.toBeInstanceOf(
       StageNotFoundError,
     );
     setCurrentUser(CREATOR);
@@ -641,14 +932,14 @@ describe('setStatus: rejections record nothing', () => {
     const stage = seededStage(doc.id, 'in_progress');
     await expectNothingRecorded(
       doc.id,
-      () => stages.setStatus(stage.id, 'in_progress', 'delivered'),
+      () => stages.setStatus(stage.id, 'in_progress', 'delivered', 'provider'),
       timeline.ChainInconsistentError,
     );
   });
 
   it('needs a signed-in user', async () => {
     setCurrentUser(null);
-    await expect(stages.setStatus('x', 'pending', 'in_progress')).rejects.toBeInstanceOf(
+    await expect(stages.setStatus('x', 'pending', 'in_progress', 'provider')).rejects.toBeInstanceOf(
       NotSignedInError,
     );
   });
@@ -659,8 +950,8 @@ describe('setStatus: writers at the same time', () => {
     const doc = await seededAgreement('active');
     const stage = seededStage(doc.id, 'in_progress');
     const results = await Promise.allSettled([
-      stages.setStatus(stage.id, 'in_progress', 'delivered'),
-      stages.setStatus(stage.id, 'in_progress', 'delivered'),
+      stages.setStatus(stage.id, 'in_progress', 'delivered', 'provider'),
+      stages.setStatus(stage.id, 'in_progress', 'delivered', 'provider'),
     ]);
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     const failed = results.find((r) => r.status === 'rejected');
@@ -674,8 +965,8 @@ describe('setStatus: writers at the same time', () => {
     const a = seededStage(doc.id, 'in_progress', 0);
     const b = seededStage(doc.id, 'in_progress', 1);
     await Promise.all([
-      stages.setStatus(a.id, 'in_progress', 'delivered'),
-      stages.setStatus(b.id, 'in_progress', 'delivered'),
+      stages.setStatus(a.id, 'in_progress', 'delivered', 'provider'),
+      stages.setStatus(b.id, 'in_progress', 'delivered', 'provider'),
     ]);
     const { log, stages: list } = await snapshot(doc.id);
     expect(log.map((e) => e.seq)).toEqual([1, 2]);
@@ -687,7 +978,7 @@ describe('setStatus: writers at the same time', () => {
     const doc = await seededAgreement('active');
     const stage = seededStage(doc.id, 'in_progress');
     await Promise.all([
-      stages.setStatus(stage.id, 'in_progress', 'delivered'),
+      stages.setStatus(stage.id, 'in_progress', 'delivered', 'provider'),
       timeline.append({
         agreementId: doc.id,
         kind: 'note_added',
@@ -704,7 +995,7 @@ describe('setStatus: writers at the same time', () => {
     const doc = await seededAgreement('active');
     const stage = seededStage(doc.id, 'in_progress');
     const results = await Promise.allSettled([
-      stages.setStatus(stage.id, 'in_progress', 'delivered'),
+      stages.setStatus(stage.id, 'in_progress', 'delivered', 'provider'),
       agreements.transition(doc.id, 'active', 'disputed'),
     ]);
     const { doc: stored, log } = await snapshot(doc.id);

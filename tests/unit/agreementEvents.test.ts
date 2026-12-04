@@ -123,8 +123,14 @@ describe('signing leaves an event', () => {
 
     const { doc: stored, log } = await snapshot(doc.id);
     expect(stored.status).toBe('signed');
-    expect(log.map((e) => e.kind)).toEqual(['created', 'consent_given', 'recording_added', 'signed']);
-    expect(log.map((e) => e.seq)).toEqual([1, 2, 3, 4]);
+    expect(log.map((e) => e.kind)).toEqual([
+      'created',
+      'consent_given',
+      'recording_added',
+      'review_started',
+      'signed',
+    ]);
+    expect(log.map((e) => e.seq)).toEqual([1, 2, 3, 4, 5]);
     expect(signed.chainHead).toBe(log.at(-1)?.hash);
     await expectValidChain(doc.id);
   });
@@ -196,6 +202,7 @@ describe('correcting terms leaves an event', () => {
       'created',
       'consent_given',
       'recording_added',
+      'review_started',
       'terms_corrected',
       'signed',
     ]);
@@ -216,35 +223,70 @@ describe('correcting terms leaves an event', () => {
 });
 
 describe('each status change records its own kind', () => {
-  const recorded: [AgreementStatus, AgreementStatus, AgreementEvent['kind']][] = [
+  // Every move AGREEMENT_TRANSITIONS allows, with the event it must leave.
+  const expected: [AgreementStatus, AgreementStatus, AgreementEvent['kind']][] = [
     ['draft', 'consented', 'consent_given'],
+    ['draft', 'cancelled', 'cancelled'],
     ['consented', 'recorded', 'recording_added'],
+    ['consented', 'cancelled', 'cancelled'],
+    ['recorded', 'in_review', 'review_started'],
+    ['recorded', 'cancelled', 'cancelled'],
+    ['in_review', 'recorded', 'recording_restarted'],
     ['in_review', 'signed', 'signed'],
+    ['in_review', 'cancelled', 'cancelled'],
     ['signed', 'invited', 'invite_sent'],
-    ['expired', 'invited', 'invite_sent'],
+    ['signed', 'cancelled', 'cancelled'],
     ['invited', 'active', 'counterpart_confirmed'],
     ['invited', 'declined', 'counterpart_declined'],
+    ['invited', 'expired', 'invite_expired'],
+    ['invited', 'cancelled', 'cancelled'],
+    ['active', 'completed', 'completed'],
     ['active', 'disputed', 'disputed'],
+    ['disputed', 'active', 'dispute_resolved'],
+    ['disputed', 'completed', 'dispute_resolved'],
+    ['disputed', 'cancelled', 'cancelled'],
     ['completed', 'disputed', 'disputed'],
+    ['expired', 'invited', 'invite_sent'],
+    ['expired', 'cancelled', 'cancelled'],
   ];
 
-  it('records the expected kind for every mapped change, with a valid chain', async () => {
-    for (const [from, to, kind] of recorded) {
+  it('lists every move the state machine allows, and no other', () => {
+    const allowed: string[] = [];
+    for (const from of ALL_STATUSES) {
+      for (const to of ALL_STATUSES) if (canTransition(from, to)) allowed.push(`${from} -> ${to}`);
+    }
+    expect(expected.map(([from, to]) => `${from} -> ${to}`).sort()).toEqual(allowed.sort());
+  });
+
+  it('gives every allowed move an event, and no event to a move that is not allowed', () => {
+    for (const from of ALL_STATUSES) {
+      for (const to of ALL_STATUSES) {
+        const kind = eventKindFor(from, to);
+        if (canTransition(from, to)) expect(kind, `${from} -> ${to}`).not.toBeNull();
+        else expect(kind, `${from} -> ${to}`).toBeNull();
+      }
+    }
+  });
+
+  it('records the expected kind for every move, with a valid chain', async () => {
+    for (const [from, to, kind] of expected) {
       const doc = await seeded(from);
       await agreements.transition(doc.id, from, to);
-      const { log } = await snapshot(doc.id);
+      const { doc: stored, log } = await snapshot(doc.id);
       expect(log.map((e) => e.kind), `${from} -> ${to}`).toEqual([kind]);
+      expect(stored.status, `${from} -> ${to}`).toBe(to);
+      expect(stored.chainHead, `${from} -> ${to}`).toBe(log[0]?.hash);
       await expectValidChain(doc.id);
     }
   });
 
   it('agrees with eventKindFor', () => {
-    for (const [from, to, kind] of recorded) expect(eventKindFor(from, to)).toBe(kind);
+    for (const [from, to, kind] of expected) expect(eventKindFor(from, to)).toBe(kind);
   });
 
   it('writes a readable line in Spanish and avoids the words the product bans', async () => {
     const seen = new Set<string>();
-    for (const [from, to] of recorded) {
+    for (const [from, to] of expected) {
       const doc = await seeded(from);
       await agreements.transition(doc.id, from, to);
       seen.add((await readLog(doc.id))[0]!.summary);
@@ -253,6 +295,16 @@ describe('each status change records its own kind', () => {
       expect(summary).toMatch(/[.]$/);
       expect(summary).not.toMatch(/contrato|firma|firmad|validez|cláusula|hash|blockchain/i);
     }
+  });
+
+  it('keeps the two ways out of a dispute apart in the text, under one kind', async () => {
+    const back = await seeded('disputed');
+    await agreements.transition(back.id, 'disputed', 'active');
+    const done = await seeded('disputed');
+    await agreements.transition(done.id, 'disputed', 'completed');
+    const [a, b] = [(await readLog(back.id))[0]!, (await readLog(done.id))[0]!];
+    expect([a.kind, b.kind]).toEqual(['dispute_resolved', 'dispute_resolved']);
+    expect(a.summary).not.toBe(b.summary);
   });
 
   it('records the actor who made the change', async () => {
@@ -264,42 +316,46 @@ describe('each status change records its own kind', () => {
     await expectValidChain(doc.id);
   });
 
-  // KNOWN GAP. These changes are allowed but write no event, because AgreementEvent
-  // has no kind for them. When a kind is added, move the change to `recorded` above
-  // and this test fails until the list is updated.
-  it('lists the changes that still record nothing', () => {
-    const unrecorded: string[] = [];
-    for (const from of ALL_STATUSES) {
-      for (const to of ALL_STATUSES) {
-        if (canTransition(from, to) && eventKindFor(from, to) === null) unrecorded.push(`${from} -> ${to}`);
-      }
-    }
-    expect(unrecorded.sort()).toEqual(
-      [
-        'recorded -> in_review',
-        'in_review -> recorded',
-        'invited -> expired',
-        'active -> completed',
-        'disputed -> active',
-        'disputed -> completed',
-        'draft -> cancelled',
-        'consented -> cancelled',
-        'recorded -> cancelled',
-        'in_review -> cancelled',
-        'signed -> cancelled',
-        'invited -> cancelled',
-        'expired -> cancelled',
-        'disputed -> cancelled',
-      ].sort(),
-    );
-  });
-
-  it('still changes the status for those, without touching the chain', async () => {
+  it('records cancelling on a real agreement, after its created event', async () => {
     const doc = await createAgreement();
     await agreements.transition(doc.id, 'draft', 'cancelled');
     const { doc: stored, log } = await snapshot(doc.id);
     expect(stored.status).toBe('cancelled');
-    expect(log.map((e) => e.kind)).toEqual(['created']);
+    expect(log.map((e) => e.kind)).toEqual(['created', 'cancelled']);
+    await expectValidChain(doc.id);
+  });
+
+  it('records the whole lifecycle in order, and the chain verifies against chainHead', async () => {
+    const doc = await createAgreement();
+    const path: AgreementStatus[] = [
+      'draft', 'consented', 'recorded', 'in_review', 'recorded', 'in_review', 'signed',
+      'invited', 'expired', 'invited', 'active', 'disputed', 'active', 'completed', 'disputed',
+      'completed',
+    ];
+    for (let i = 0; i < path.length - 1; i += 1) {
+      await agreements.transition(doc.id, path[i]!, path[i + 1]!);
+    }
+    const { doc: stored, log } = await snapshot(doc.id);
+    expect(stored.status).toBe('completed');
+    expect(log.map((e) => e.kind)).toEqual([
+      'created',
+      'consent_given',
+      'recording_added',
+      'review_started',
+      'recording_restarted',
+      'review_started',
+      'signed',
+      'invite_sent',
+      'invite_expired',
+      'invite_sent',
+      'counterpart_confirmed',
+      'disputed',
+      'dispute_resolved',
+      'completed',
+      'disputed',
+      'dispute_resolved',
+    ]);
+    expect(stored.contentHash).toBe(doc.contentHash);
     await expectValidChain(doc.id);
   });
 });

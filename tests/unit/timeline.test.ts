@@ -202,6 +202,46 @@ describe('append', () => {
     expect(added.seq).toBe(2);
   });
 
+  it('accepts every kind of event there is, and the chain still verifies', async () => {
+    // Typed as a full record: adding a kind to AgreementEvent without listing it here
+    // is a compile error, so a new kind cannot skip this test.
+    const everyKind: Record<AgreementEvent['kind'], true> = {
+      created: true,
+      consent_given: true,
+      recording_added: true,
+      terms_corrected: true,
+      signed: true,
+      invite_sent: true,
+      counterpart_confirmed: true,
+      counterpart_declined: true,
+      stage_delivered: true,
+      stage_paid: true,
+      disputed: true,
+      note_added: true,
+      cancelled: true,
+      completed: true,
+      invite_expired: true,
+      review_started: true,
+      recording_restarted: true,
+      dispute_resolved: true,
+      stages_planned: true,
+      stage_started: true,
+      stage_disputed: true,
+      stage_dispute_resolved: true,
+      stage_fix_requested: true,
+    };
+    const doc = await createAgreement();
+    const kinds = Object.keys(everyKind) as AgreementEvent['kind'][];
+    for (const kind of kinds) {
+      const added = await timeline.append(note(doc.id, `Evento ${kind}.`, { kind }));
+      expect(added.kind).toBe(kind);
+    }
+    const log = await readLog(doc.id);
+    const head = (await agreements.get(doc.id))?.chainHead;
+    expect(log).toHaveLength(kinds.length + 1);
+    expect(await timeline.verifyChain(log, head)).toEqual({ valid: true, brokenAtSeq: null });
+  });
+
   it('accepts an event with no actor', async () => {
     const doc = await createAgreement();
     const added = await timeline.append(note(doc.id, 'El link venció.', { actorUid: null }));

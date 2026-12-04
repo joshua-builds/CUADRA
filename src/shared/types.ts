@@ -139,7 +139,20 @@ export interface AgreementEvent {
     | 'stage_delivered'
     | 'stage_paid'
     | 'disputed'
-    | 'note_added';
+    | 'note_added'
+    // [R] Kinds added so that every status change leaves an event. Agreement:
+    | 'cancelled'
+    | 'completed'
+    | 'invite_expired'
+    | 'review_started'
+    | 'recording_restarted'
+    | 'dispute_resolved'
+    // [R] Stages. `stages_planned` and `stage_fix_requested` have no code path yet.
+    | 'stages_planned'
+    | 'stage_started'
+    | 'stage_disputed'
+    | 'stage_dispute_resolved'
+    | 'stage_fix_requested';
   /** One readable line. This is what a third party reads in the timeline. */
   readonly summary: string;
   readonly actorUid: string | null;

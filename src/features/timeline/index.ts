@@ -50,6 +50,18 @@ const KIND_TABLE: Record<AgreementEvent['kind'], true> = {
   stage_paid: true,
   disputed: true,
   note_added: true,
+  // [R] Added so that every status change leaves an event.
+  cancelled: true,
+  completed: true,
+  invite_expired: true,
+  review_started: true,
+  recording_restarted: true,
+  dispute_resolved: true,
+  stages_planned: true,
+  stage_started: true,
+  stage_disputed: true,
+  stage_dispute_resolved: true,
+  stage_fix_requested: true,
 };
 
 const appendInputSchema = z.object({

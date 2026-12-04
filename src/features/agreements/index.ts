@@ -36,7 +36,6 @@ import {
   newId,
   now,
   onStoreChange,
-  putAgreement,
   subscribeLive,
   wait,
   type SessionUser,
@@ -80,44 +79,70 @@ interface EventSpec {
   summary: string;
 }
 
+const CANCELLED: EventSpec = { kind: 'cancelled', summary: 'Se canceló el acuerdo.' };
+const INVITE_SENT: EventSpec = { kind: 'invite_sent', summary: 'Se generó el link para la otra persona.' };
+const DISPUTED: EventSpec = { kind: 'disputed', summary: 'Se planteó un problema con el acuerdo.' };
+
 /**
- * The event each status change leaves in the log. Only changes that have a kind in
- * AgreementEvent are listed. The rest still change the status but record nothing,
- * until the missing kinds are decided:
- *   recorded -> in_review, in_review -> recorded, invited -> expired,
- *   active -> completed, disputed -> active, disputed -> completed,
- *   and every move to cancelled.
+ * The event each status change leaves in the log. Every move the state machine
+ * allows has one, so no status change goes unrecorded. A test walks
+ * AGREEMENT_TRANSITIONS and fails if a move has no event, or if this table lists a
+ * move the state machine does not allow.
+ *
+ * [R] Completed in this form: every allowed move was added to the table.
  */
-const TRANSITION_EVENTS: Partial<
-  Record<AgreementStatus, Partial<Record<AgreementStatus, EventSpec>>>
-> = {
-  draft: { consented: { kind: 'consent_given', summary: 'Aceptó el aviso de datos.' } },
-  consented: { recorded: { kind: 'recording_added', summary: 'Se guardó la grabación.' } },
-  in_review: { signed: { kind: 'signed', summary: 'Quien creó el acuerdo lo confirmó.' } },
-  signed: { invited: { kind: 'invite_sent', summary: 'Se generó el link para la otra persona.' } },
-  expired: { invited: { kind: 'invite_sent', summary: 'Se generó el link para la otra persona.' } },
+const TRANSITION_EVENTS: Record<AgreementStatus, Partial<Record<AgreementStatus, EventSpec>>> = {
+  draft: {
+    consented: { kind: 'consent_given', summary: 'Aceptó el aviso de datos.' },
+    cancelled: CANCELLED,
+  },
+  consented: {
+    recorded: { kind: 'recording_added', summary: 'Se guardó la grabación.' },
+    cancelled: CANCELLED,
+  },
+  recorded: {
+    in_review: { kind: 'review_started', summary: 'Se preparó el resumen para revisar.' },
+    cancelled: CANCELLED,
+  },
+  in_review: {
+    recorded: { kind: 'recording_restarted', summary: 'Se pidió grabar de nuevo.' },
+    signed: { kind: 'signed', summary: 'Quien creó el acuerdo lo confirmó.' },
+    cancelled: CANCELLED,
+  },
+  signed: { invited: INVITE_SENT, cancelled: CANCELLED },
   invited: {
     active: { kind: 'counterpart_confirmed', summary: 'La otra persona confirmó el acuerdo.' },
     declined: { kind: 'counterpart_declined', summary: 'La otra persona no aceptó el acuerdo.' },
+    expired: { kind: 'invite_expired', summary: 'El link venció sin respuesta.' },
+    cancelled: CANCELLED,
   },
-  active: { disputed: { kind: 'disputed', summary: 'Se planteó un problema con el acuerdo.' } },
-  completed: { disputed: { kind: 'disputed', summary: 'Se planteó un problema con el acuerdo.' } },
+  active: {
+    completed: { kind: 'completed', summary: 'Se completó el acuerdo.' },
+    disputed: DISPUTED,
+  },
+  disputed: {
+    active: { kind: 'dispute_resolved', summary: 'Se resolvió el problema. El acuerdo sigue.' },
+    completed: { kind: 'dispute_resolved', summary: 'Se resolvió el problema. El acuerdo quedó completo.' },
+    cancelled: CANCELLED,
+  },
+  completed: { disputed: DISPUTED },
+  expired: { invited: INVITE_SENT, cancelled: CANCELLED },
+  declined: {},
+  cancelled: {},
 };
 
-/** The kind of event a status change records, or null if it records none yet. */
+/** The kind of event a status change records, or null if the move is not allowed. */
 export function eventKindFor(
   from: AgreementStatus,
   to: AgreementStatus,
 ): AgreementEvent['kind'] | null {
-  return TRANSITION_EVENTS[from]?.[to]?.kind ?? null;
+  return TRANSITION_EVENTS[from][to]?.kind ?? null;
 }
 
 interface Change {
   fields: Partial<Pick<Agreement, 'status' | 'terms' | 'contentHash'>>;
-  /** Null when the change has no event kind yet. It is then written without one. */
-  event: EventSpec | null;
+  event: EventSpec;
 }
-
 /** Attempts to write a change before giving up, for when writers keep colliding. */
 const MAX_ATTEMPTS = 10;
 
@@ -139,13 +164,6 @@ async function applyChange(
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     const doc = readMine(id, me.uid);
     const change = decide(doc);
-
-    if (change.event === null) {
-      // No event kind for this change yet: it is one synchronous step, no await.
-      const next: Agreement = { ...doc, ...change.fields, updatedAt: now() };
-      putAgreement(next);
-      return structuredClone(next);
-    }
 
     const last = getEvents(id).at(-1) ?? null;
     if (doc.chainHead !== (last?.hash ?? null)) throw new ChainInconsistentError();
@@ -318,6 +336,10 @@ export async function transition(
   to: AgreementStatus,
 ): Promise<Agreement> {
   assertTransition(from, to);
+  const spec = TRANSITION_EVENTS[from][to];
+  // Every allowed move has an event. If one is missing, refuse rather than change the
+  // status without leaving a trace in the chain.
+  if (!spec) throw new Error(`No event is defined for the status change ${from} -> ${to}.`);
   const me = currentUser();
   const declaredAt = now();
   await wait();
@@ -328,7 +350,7 @@ export async function transition(
       const signable = signableTermsSchema.safeParse(doc.terms);
       if (!signable.success) throw new IncompleteTermsError(pathsOf(signable.error));
     }
-    return { fields: { status: to }, event: TRANSITION_EVENTS[from]?.[to] ?? null };
+    return { fields: { status: to }, event: spec };
   });
 }
 

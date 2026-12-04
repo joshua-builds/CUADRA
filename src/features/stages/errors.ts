@@ -4,7 +4,7 @@
  * Owner: [J]. Codes and statuses only, never user-facing text. Planning errors
  * come from ./validation (StagePlanError) and from ../agreements/errors.
  */
-import type { AgreementStatus, StageStatus } from '@/shared/types';
+import type { AgreementStatus, Role, StageStatus } from '@/shared/types';
 
 /** The stage state machine does not allow this move. */
 export class InvalidStageTransitionError extends Error {
@@ -33,6 +33,35 @@ export class StaleStageStatusError extends Error {
   ) {
     super(`Expected stage status ${expected}, found ${actual}.`);
     this.name = 'StaleStageStatusError';
+  }
+}
+
+/**
+ * [R] A stage cannot be moved to `paid` with setStatus. Paying goes through
+ * simulatePayment, which also stores the "SIM-" reference.
+ */
+export class UseSimulatePaymentError extends Error {
+  constructor(readonly from: StageStatus) {
+    super(`A stage cannot be moved to paid with setStatus (from ${from}). Use simulatePayment.`);
+    this.name = 'UseSimulatePaymentError';
+  }
+}
+
+/**
+ * [R] The role that was declared may not make this stage change: only the provider
+ * delivers, and only the client approves and pays.
+ */
+export class StageRoleError extends Error {
+  constructor(
+    /** The role the caller declared. */
+    readonly received: Role,
+    /** The role the change needs. */
+    readonly required: Role,
+    readonly from: StageStatus,
+    readonly to: StageStatus,
+  ) {
+    super(`Stage change ${from} -> ${to} needs the ${required} role, not ${received}.`);
+    this.name = 'StageRoleError';
   }
 }
 
