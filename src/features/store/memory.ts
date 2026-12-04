@@ -8,8 +8,9 @@
  * Two kinds of exports:
  *   - what the feature modules use: currentUser, wait, getAgreement, putAgreement,
  *     listAgreementsFor, onStoreChange, newId, now, subscribeLive and the event log
- *     functions (getEvents, listEventsFor, commitEvent, commitNewAgreement,
- *     onEventsChange).
+ *     functions (getEvents, listEventsFor, commitEvent, commitChange,
+ *     commitNewAgreement, onEventsChange) and the stage functions (getStage,
+ *     listStagesFor, replaceStages, putStage, commitStageChange, onStagesChange).
  *   - what only tests and the future Auth wiring use: setCurrentUser, setClock,
  *     setLatency, seedAgreements, resetStore. They are not part of src/features/api.
  *
@@ -17,8 +18,8 @@
  * readers get a copy, so a screen can never change the store by mutating what it
  * received.
  */
-import { agreementSchema } from '@/shared/schemas';
-import type { Agreement, AgreementEvent } from '@/shared/types';
+import { agreementSchema, stageSchema } from '@/shared/schemas';
+import type { Agreement, AgreementEvent, Stage } from '@/shared/types';
 
 export class NotSignedInError extends Error {
   constructor() {
@@ -47,6 +48,9 @@ const changeListeners = new Set<() => void>();
 /** Event log per agreement, in seq order. Appended to, never edited. */
 const events = new Map<string, AgreementEvent[]>();
 const eventListeners = new Map<string, Set<() => void>>();
+/** Stages by id. Their agreement is stage.agreementId. */
+const stages = new Map<string, Stage>();
+const stageListeners = new Map<string, Set<() => void>>();
 
 // ---------- session, clock and latency ----------
 
@@ -155,6 +159,35 @@ export function commitEvent(event: AgreementEvent, expectedHead: string | null):
 }
 
 /**
+ * Replaces an agreement and appends one event in a single step. `next` must
+ * already carry the event's hash as its `chainHead`.
+ *
+ * `snapshot` is the stored document the change was built from. Stored documents
+ * are never mutated, so if the store holds a different object now, something
+ * else was written in between: nothing is written and the answer is false. The
+ * caller reads again, re-checks its rules and tries again, like a retried
+ * Firestore transaction.
+ */
+export function commitChange(snapshot: Agreement, next: Agreement, event: AgreementEvent): boolean {
+  if (agreements.get(snapshot.id) !== snapshot) return false;
+  const log = events.get(snapshot.id) ?? [];
+  if (
+    next.id !== snapshot.id ||
+    event.agreementId !== snapshot.id ||
+    next.chainHead !== event.hash ||
+    event.seq !== log.length + 1 ||
+    event.prevHash !== snapshot.chainHead
+  ) {
+    throw new Error('The change does not extend the chain.');
+  }
+  storeAgreement(next);
+  events.set(snapshot.id, [...log, structuredClone(event)]);
+  notify();
+  notifyEvents(snapshot.id);
+  return true;
+}
+
+/**
  * Stores a new agreement together with its first event. Both land or neither
  * does, so the chain always starts at seq 1 with the head pointing at it.
  */
@@ -168,6 +201,95 @@ export function commitNewAgreement(doc: Agreement, first: AgreementEvent): void 
   events.set(doc.id, [structuredClone(first)]);
   notify();
   notifyEvents(doc.id);
+}
+
+// ---------- stages ----------
+
+function notifyStages(agreementId: string): void {
+  for (const listener of [...(stageListeners.get(agreementId) ?? [])]) listener();
+}
+
+/** The stored stage, which must not be mutated. */
+export function getStage(id: string): Stage | undefined {
+  return stages.get(id);
+}
+
+/** Copies of the stages of an agreement, in plan order. */
+export function listStagesFor(agreementId: string): Stage[] {
+  return [...stages.values()]
+    .filter((stage) => stage.agreementId === agreementId)
+    .sort((a, b) => a.order - b.order)
+    .map((stage) => structuredClone(stage));
+}
+
+/** Replaces the whole plan of an agreement. Nothing is written if any stage is invalid. */
+export function replaceStages(agreementId: string, plan: readonly Stage[]): void {
+  const valid: Stage[] = plan.map((stage) => stageSchema.parse(stage));
+  if (valid.some((stage) => stage.agreementId !== agreementId)) {
+    throw new Error('Every stage must belong to the agreement being planned.');
+  }
+  for (const [id, stage] of [...stages]) {
+    if (stage.agreementId === agreementId) stages.delete(id);
+  }
+  for (const stage of valid) stages.set(stage.id, stage);
+  notifyStages(agreementId);
+}
+
+/** Validates, stores and announces one stage, with no event. */
+export function putStage(stage: Stage): void {
+  const valid: Stage = stageSchema.parse(stage);
+  stages.set(valid.id, valid);
+  notifyStages(valid.agreementId);
+}
+
+/**
+ * Changes one stage and appends an event to its agreement's chain in a single
+ * step. `nextAgreement` must carry the event's hash as its `chainHead`.
+ *
+ * Both snapshots are the stored documents the change was built from. Stored
+ * documents are never mutated, so if either one was replaced since, something
+ * else wrote in between: nothing is written and the answer is false, and the
+ * caller reads again, re-checks its rules and retries.
+ */
+export function commitStageChange(
+  agreementSnapshot: Agreement,
+  nextAgreement: Agreement,
+  stageSnapshot: Stage,
+  nextStage: Stage,
+  event: AgreementEvent,
+): boolean {
+  if (agreements.get(agreementSnapshot.id) !== agreementSnapshot) return false;
+  if (stages.get(stageSnapshot.id) !== stageSnapshot) return false;
+  const log = events.get(agreementSnapshot.id) ?? [];
+  if (
+    nextAgreement.id !== agreementSnapshot.id ||
+    nextStage.id !== stageSnapshot.id ||
+    nextStage.agreementId !== agreementSnapshot.id ||
+    event.agreementId !== agreementSnapshot.id ||
+    nextAgreement.chainHead !== event.hash ||
+    event.seq !== log.length + 1 ||
+    event.prevHash !== agreementSnapshot.chainHead
+  ) {
+    throw new Error('The change does not extend the chain.');
+  }
+  const validStage: Stage = stageSchema.parse(nextStage);
+  storeAgreement(nextAgreement);
+  stages.set(validStage.id, validStage);
+  events.set(agreementSnapshot.id, [...log, structuredClone(event)]);
+  notify();
+  notifyEvents(agreementSnapshot.id);
+  notifyStages(agreementSnapshot.id);
+  return true;
+}
+
+/** Calls `listener` after the stages of one agreement change. Returns the way to stop. */
+export function onStagesChange(agreementId: string, listener: () => void): () => void {
+  const set = stageListeners.get(agreementId) ?? new Set<() => void>();
+  set.add(listener);
+  stageListeners.set(agreementId, set);
+  return () => {
+    set.delete(listener);
+  };
 }
 
 /** Calls `listener` after the events of one agreement change. Returns the way to stop. */
@@ -249,6 +371,11 @@ export function seedAgreements(docs: readonly Agreement[]): void {
   for (const doc of docs) putAgreement(doc);
 }
 
+/** Loads example stages. Each one is validated like a real write. */
+export function seedStages(list: readonly Stage[]): void {
+  for (const stage of list) putStage(stage);
+}
+
 /** Back to an empty store with no user, the real clock and the default delay. */
 export function resetStore(): void {
   agreements.clear();
@@ -257,6 +384,8 @@ export function resetStore(): void {
   changeListeners.clear();
   events.clear();
   eventListeners.clear();
+  stages.clear();
+  stageListeners.clear();
   user = null;
   clock = () => Date.now();
   latency = { ...DEFAULT_LATENCY };

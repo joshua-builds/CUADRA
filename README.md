@@ -58,6 +58,9 @@ Screens reach data only through `src/features/api`. See `.kiro/steering/architec
 - **Proof level before anyone confirms.** `Participant.proofLevel` starts at `'confirmed'` with `confirmedAt: null`, because the type has no "none" level. `confirmedAt` is what says nobody has confirmed yet.
 - **`updateTerms` is stricter than the Firestore rules, on purpose.** Only the creator may edit terms (the rules allow any participant), and terms of a `cancelled` agreement cannot change (the rules freeze them from `signed` on, which leaves `cancelled` editable). The rules are still the real boundary.
 
+- **14 agreement status changes record no timeline event yet.** `AgreementEvent['kind']` has no kind for them, and no kind was invented. They change the status and leave the chain as it was, so the chain does not tell the whole story until kinds are added (a change to `src/shared/types.ts` and `firestore.rules`). The changes are: `recorded -> in_review`, `in_review -> recorded`, `invited -> expired`, `active -> completed`, `disputed -> active`, `disputed -> completed`, and `cancelled` from `draft`, `consented`, `recorded`, `in_review`, `signed`, `invited`, `expired` and `disputed`. A test lists them and fails when one gains a kind.
+- **`updateTerms` records `terms_corrected` even when the text did not change.** Every call is a correction the creator submitted, so every call leaves an event.
+
 ## Known limitations
 
 - **Redaction leaks.** `src/features/record/redact.ts` removes 8-digit DNI numbers, 9-digit mobile phones (with optional `+51`) and the display names of the two parties. It does not catch numbers dictated in words ("nueve uno dos..."), names that are not the two display names, or landlines, carné, RUC and passport numbers. El audio crudo se envía a Gemini; redact solo protege el texto.

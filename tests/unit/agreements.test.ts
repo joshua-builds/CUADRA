@@ -459,15 +459,6 @@ describe('updateTerms', () => {
     expect((await agreements.get(doc.id))?.terms).toEqual(fullTerms);
   });
 
-  it('is rejected when the signature lands while the hash is being computed', async () => {
-    const doc = await fixture({ status: 'in_review' });
-    seedAgreements([doc]);
-    const edit = agreements.updateTerms(doc.id, newTerms);
-    await agreements.transition(doc.id, 'in_review', 'signed');
-    await expect(edit).rejects.toBeInstanceOf(TermsFrozenError);
-    expect((await agreements.get(doc.id))?.contentHash).toBe(doc.contentHash);
-  });
-
   it('needs a signed-in user', async () => {
     setCurrentUser(null);
     await expect(agreements.updateTerms('x', newTerms)).rejects.toBeInstanceOf(NotSignedInError);

@@ -17,7 +17,8 @@
 import { z } from 'zod';
 import { moneySchema } from '@/shared/schemas';
 import type { Money, Stage } from '@/shared/types';
-import { sumStages, type StageInput } from './index';
+import type { StageInput } from './index';
+import { sumStages } from './sum';
 
 export const MIN_STAGES = 1;
 export const MAX_STAGES = 10;

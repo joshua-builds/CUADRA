@@ -5,10 +5,11 @@
  * written, and the same table is enforced again in firestore.rules. The client
  * check is for a good error message; the rules check is the one that matters.
  *
- * For now the data lives in src/features/store/memory.ts. Each function does its
- * slow or async work first (hashing, the simulated delay) and then reads, checks
- * and writes in one synchronous step, so two calls cannot interleave halfway.
- * Moving to Firestore turns that step into a transaction.
+ * For now the data lives in src/features/store/memory.ts. A change to an agreement
+ * and its event in the timeline are written in one step, so the status, the
+ * content hash and the chain head never disagree. If another write lands while
+ * the event's hash is being computed, the change is decided again on the new
+ * state. Moving to Firestore turns that step into a transaction.
  *
  * Writes follow firestore.rules: the creator edits terms, any participant may
  * change status along the table. Where the client is stricter than the rules, the
@@ -26,9 +27,11 @@ import type {
 } from '@/shared/types';
 import { assertTransition, isTerminal, termsAreFrozen } from '@/shared/transitions';
 import {
+  commitChange,
   commitNewAgreement,
   currentUser,
   getAgreement,
+  getEvents,
   listAgreementsFor,
   newId,
   now,
@@ -36,8 +39,10 @@ import {
   putAgreement,
   subscribeLive,
   wait,
+  type SessionUser,
 } from '../store/memory';
 import { linkEvent } from '../timeline/chain';
+import { ChainConflictError, ChainInconsistentError } from '../timeline/errors';
 import { computeContentHash as computeHash } from './contentHash';
 import {
   AccessDeniedError,
@@ -67,6 +72,102 @@ function parseTerms(terms: DraftTerms): DraftTerms {
   const parsed = draftTermsSchema.safeParse(terms);
   if (!parsed.success) throw new InvalidAgreementInputError(pathsOf(parsed.error));
   return parsed.data;
+}
+
+interface EventSpec {
+  kind: AgreementEvent['kind'];
+  /** One readable line, in Spanish. It is part of the event's hash. */
+  summary: string;
+}
+
+/**
+ * The event each status change leaves in the log. Only changes that have a kind in
+ * AgreementEvent are listed. The rest still change the status but record nothing,
+ * until the missing kinds are decided:
+ *   recorded -> in_review, in_review -> recorded, invited -> expired,
+ *   active -> completed, disputed -> active, disputed -> completed,
+ *   and every move to cancelled.
+ */
+const TRANSITION_EVENTS: Partial<
+  Record<AgreementStatus, Partial<Record<AgreementStatus, EventSpec>>>
+> = {
+  draft: { consented: { kind: 'consent_given', summary: 'Aceptó el aviso de datos.' } },
+  consented: { recorded: { kind: 'recording_added', summary: 'Se guardó la grabación.' } },
+  in_review: { signed: { kind: 'signed', summary: 'Quien creó el acuerdo lo confirmó.' } },
+  signed: { invited: { kind: 'invite_sent', summary: 'Se generó el link para la otra persona.' } },
+  expired: { invited: { kind: 'invite_sent', summary: 'Se generó el link para la otra persona.' } },
+  invited: {
+    active: { kind: 'counterpart_confirmed', summary: 'La otra persona confirmó el acuerdo.' },
+    declined: { kind: 'counterpart_declined', summary: 'La otra persona no aceptó el acuerdo.' },
+  },
+  active: { disputed: { kind: 'disputed', summary: 'Se planteó un problema con el acuerdo.' } },
+  completed: { disputed: { kind: 'disputed', summary: 'Se planteó un problema con el acuerdo.' } },
+};
+
+/** The kind of event a status change records, or null if it records none yet. */
+export function eventKindFor(
+  from: AgreementStatus,
+  to: AgreementStatus,
+): AgreementEvent['kind'] | null {
+  return TRANSITION_EVENTS[from]?.[to]?.kind ?? null;
+}
+
+interface Change {
+  fields: Partial<Pick<Agreement, 'status' | 'terms' | 'contentHash'>>;
+  /** Null when the change has no event kind yet. It is then written without one. */
+  event: EventSpec | null;
+}
+
+/** Attempts to write a change before giving up, for when writers keep colliding. */
+const MAX_ATTEMPTS = 10;
+
+/**
+ * Applies a change to an agreement and records its event in the same step, so the
+ * state and the chain never disagree.
+ *
+ * `decide` looks at the stored agreement and either throws to reject the change
+ * or says what to write. Nothing is written when it throws. If something else
+ * wrote to the agreement while the event's hash was being computed, the change is
+ * decided again on the new state: a rule that held a moment ago may not hold now.
+ */
+async function applyChange(
+  id: string,
+  me: SessionUser,
+  declaredAt: number,
+  decide: (doc: Agreement) => Change,
+): Promise<Agreement> {
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+    const doc = readMine(id, me.uid);
+    const change = decide(doc);
+
+    if (change.event === null) {
+      // No event kind for this change yet: it is one synchronous step, no await.
+      const next: Agreement = { ...doc, ...change.fields, updatedAt: now() };
+      putAgreement(next);
+      return structuredClone(next);
+    }
+
+    const last = getEvents(id).at(-1) ?? null;
+    if (doc.chainHead !== (last?.hash ?? null)) throw new ChainInconsistentError();
+    const link = await linkEvent(
+      { agreementId: id, kind: change.event.kind, summary: change.event.summary, actorUid: me.uid, declaredAt },
+      last,
+    );
+    const certifiedAt = now();
+    const next: Agreement = { ...doc, ...change.fields, chainHead: link.hash, updatedAt: certifiedAt };
+    const event: AgreementEvent = {
+      id: `evt_${link.seq}`,
+      agreementId: id,
+      kind: change.event.kind,
+      summary: change.event.summary,
+      actorUid: me.uid,
+      declaredAt,
+      certifiedAt,
+      ...link,
+    };
+    if (commitChange(doc, next, event)) return structuredClone(next);
+  }
+  throw new ChainConflictError();
 }
 
 /** The stored agreement the current user takes part in. A stranger gets "not found". */
@@ -185,18 +286,23 @@ export function subscribeToMine(
  */
 export async function updateTerms(id: string, terms: DraftTerms): Promise<Agreement> {
   const me = currentUser();
+  const declaredAt = now();
   const valid = parseTerms(terms);
   const contentHash = await computeHash(valid);
   await wait();
 
-  // Read after the awaits: a signature may have landed while the hash was computed.
-  const doc = readMine(id, me.uid);
-  if (doc.createdBy !== me.uid) throw new AccessDeniedError();
-  if (termsAreFrozen(doc.status) || isTerminal(doc.status)) throw new TermsFrozenError(doc.status);
-
-  const next: Agreement = { ...doc, terms: valid, contentHash, updatedAt: now() };
-  putAgreement(next);
-  return structuredClone(next);
+  // The checks run on what is stored when the change lands, not on what was
+  // there when the call started: a signature may have arrived meanwhile.
+  return applyChange(id, me, declaredAt, (doc) => {
+    if (doc.createdBy !== me.uid) throw new AccessDeniedError();
+    if (termsAreFrozen(doc.status) || isTerminal(doc.status)) {
+      throw new TermsFrozenError(doc.status);
+    }
+    return {
+      fields: { terms: valid, contentHash },
+      event: { kind: 'terms_corrected', summary: 'Se corrigió lo que dice el acuerdo.' },
+    };
+  });
 }
 
 /**
@@ -213,18 +319,17 @@ export async function transition(
 ): Promise<Agreement> {
   assertTransition(from, to);
   const me = currentUser();
+  const declaredAt = now();
   await wait();
 
-  const doc = readMine(id, me.uid);
-  if (doc.status !== from) throw new StaleStatusError(from, doc.status);
-  if (to === 'signed') {
-    const signable = signableTermsSchema.safeParse(doc.terms);
-    if (!signable.success) throw new IncompleteTermsError(pathsOf(signable.error));
-  }
-
-  const next: Agreement = { ...doc, status: to, updatedAt: now() };
-  putAgreement(next);
-  return structuredClone(next);
+  return applyChange(id, me, declaredAt, (doc) => {
+    if (doc.status !== from) throw new StaleStatusError(from, doc.status);
+    if (to === 'signed') {
+      const signable = signableTermsSchema.safeParse(doc.terms);
+      if (!signable.success) throw new IncompleteTermsError(pathsOf(signable.error));
+    }
+    return { fields: { status: to }, event: TRANSITION_EVENTS[from]?.[to] ?? null };
+  });
 }
 
 /**
