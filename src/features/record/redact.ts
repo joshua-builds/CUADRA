@@ -31,13 +31,21 @@ export const PLACEHOLDER = {
   name: '[NOMBRE]',
 } as const;
 
+// No regex lookbehind anywhere in this file: Safari before 16.4 fails to parse
+// it, and the whole file then fails to load. "Not preceded by a digit" is
+// written as a captured boundary, `(^|\D)`, which is the start of the text or one
+// character that is not a digit. The replacement puts that character back. The
+// boundary is never part of a neighbouring match, because a match ends before the
+// character that follows it (the lookahead `(?!\d)` does not consume it).
 const SEP = '[\\s-]';
-const PHONE = new RegExp(`(?<!\\d)(?:(?:\\+\\s?)?51${SEP}?)?9(?:${SEP}?\\d){8}(?!\\d)`, 'g');
-const DNI = /(?<!\d)\d{8}(?!\d)/g;
+const PHONE = new RegExp(`(^|\\D)(?:(?:\\+\\s?)?51${SEP}?)?9(?:${SEP}?\\d){8}(?!\\d)`, 'g');
+const DNI = /(^|\D)\d{8}(?!\d)/g;
 
 /** Redacts DNI and phone numbers. Phones go first so a phone is never read as a DNI. */
 export function redactIdentifiers(text: string): string {
-  return text.replace(PHONE, PLACEHOLDER.phone).replace(DNI, PLACEHOLDER.dni);
+  return text
+    .replace(PHONE, (_match, boundary: string) => `${boundary}${PLACEHOLDER.phone}`)
+    .replace(DNI, (_match, boundary: string) => `${boundary}${PLACEHOLDER.dni}`);
 }
 
 const PARTICLES = new Set(['de', 'del', 'la', 'las', 'los']);
@@ -87,9 +95,14 @@ function namePatterns(knownNames: readonly string[]): string[] {
 export function redactNames(text: string, knownNames: readonly string[]): string {
   const patterns = namePatterns(knownNames);
   if (patterns.length === 0) return text;
-  const edge = '[\\p{L}\\p{N}]';
-  const regex = new RegExp(`(?<!${edge})(?:${patterns.join('|')})(?!${edge})`, 'giu');
-  return text.normalize('NFC').replace(regex, PLACEHOLDER.name);
+  // Whole words only: a captured boundary instead of a lookbehind, see the note above.
+  const regex = new RegExp(
+    `(^|[^\\p{L}\\p{N}])(?:${patterns.join('|')})(?![\\p{L}\\p{N}])`,
+    'giu',
+  );
+  return text
+    .normalize('NFC')
+    .replace(regex, (_match, boundary: string) => `${boundary}${PLACEHOLDER.name}`);
 }
 
 export interface RedactOptions {
