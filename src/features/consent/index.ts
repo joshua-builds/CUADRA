@@ -19,16 +19,25 @@ import { collection, doc, getDoc, serverTimestamp, setDoc, type Firestore } from
 import type { ConsentChannel } from '@/features/conversation/types';
 
 /** Bump this whenever the notice text changes, in any language. */
-export const CURRENT_NOTICE_VERSION = 'cuadrito-2026-12-a';
+export const CURRENT_NOTICE_VERSION = 'cuadrito-2026-12-b';
 
 /** The i18n key of the spoken notice. */
 export const NOTICE_KEY = 'cuadrito.notice';
 
 /**
  * The notice text of each version, as it was heard. A test compares this with src/i18n, so
- * changing the words without changing the version fails the build.
+ * changing the words without changing the version fails the build. Old versions stay, so a
+ * consent given under them still reads back as what the person heard.
+ *
+ *   a: said the voice goes to "an artificial intelligence".
+ *   b: the demo uses the browser's speech recognition, so it says the browser sends the voice
+ *      to an internet service, and that in Chrome the service belongs to Google (decision D4).
  */
 export const NOTICE_TEXT_BY_VERSION: Readonly<Record<string, { es: string; en: string }>> = {
+  'cuadrito-2026-12-b': {
+    es: 'Te voy a escuchar para armar tu acuerdo. Para entender tu voz, tu navegador la envía a un servicio de internet. En Chrome, ese servicio es de Google. Puedes parar cuando quieras.',
+    en: 'I will listen to you to put your agreement together. To understand your voice, your browser sends it to an internet service. In Chrome, that service belongs to Google. You can stop whenever you want.',
+  },
   'cuadrito-2026-12-a': {
     es: 'Te voy a escuchar para armar tu acuerdo. Tu voz se envía a una inteligencia artificial para entenderla. Puedes parar cuando quieras.',
     en: 'I will listen to you to put your agreement together. Your voice is sent to an artificial intelligence so it can be understood. You can stop whenever you want.',

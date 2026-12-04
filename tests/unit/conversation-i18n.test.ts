@@ -65,9 +65,14 @@ describe('the spoken notice is pinned to its version', () => {
     expect(EN[NOTICE_KEY]).toBe(pinned?.en);
   });
 
-  it('says that the voice goes to an artificial intelligence and that the person can stop', () => {
-    expect(ES[NOTICE_KEY]).toBe(
-      'Te voy a escuchar para armar tu acuerdo. Tu voz se envía a una inteligencia artificial para entenderla. Puedes parar cuando quieras.',
-    );
+  it('says where the voice goes, that in Chrome it is Google, and that the person can stop', () => {
+    expect(ES[NOTICE_KEY]).toContain('tu navegador la envía a un servicio de internet');
+    expect(ES[NOTICE_KEY]).toContain('En Chrome, ese servicio es de Google');
+    expect(ES[NOTICE_KEY]).toContain('Puedes parar cuando quieras');
+    expect(EN[NOTICE_KEY]).toContain('In Chrome, that service belongs to Google');
+  });
+
+  it('keeps the old notice versions, so earlier consents still read back', () => {
+    expect(Object.keys(NOTICE_TEXT_BY_VERSION)).toContain('cuadrito-2026-12-a');
   });
 });

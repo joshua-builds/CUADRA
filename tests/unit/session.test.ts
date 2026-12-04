@@ -35,7 +35,7 @@ describe('checkNickname', () => {
 });
 
 describe('consent acceptability, the same check the rules make', () => {
-  const v = 'cuadrito-2026-12-a';
+  const v = 'cuadrito-2026-12-b';
 
   it('a spoken notice counts only when heard to the end', () => {
     expect(isAcceptable({ noticeVersion: v, channel: 'audio', heard: true, locale: 'es' })).toBe(true);

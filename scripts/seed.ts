@@ -147,7 +147,7 @@ async function main(): Promise<void> {
     const db = ctx.firestore() as unknown as Firestore;
 
     await setDoc(doc(db, 'users', CREATOR, 'consents', 'demo-consent'), {
-      noticeVersion: 'cuadrito-2026-12-a',
+      noticeVersion: 'cuadrito-2026-12-b',
       acceptedAt: stamp(now - 3 * day),
       heard: true,
       channel: 'audio',
