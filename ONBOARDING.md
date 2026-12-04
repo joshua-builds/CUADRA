@@ -7,10 +7,10 @@ Lee este archivo primero. Después lee tu brief en `docs/briefs/`.
 | Quién | Rol | Marca | Zona principal | Brief |
 |---|---|---|---|---|
 | Joshua | Arquitecto | `[A]` | `src/lib`, `src/styles`, `src/shared/transitions.ts`, reglas de Firebase, CI, `.kiro/` | n/a |
-| Josep | Lógica de dominio | `[J]` | `src/features/**`, `src/shared/types.ts`, `src/shared/schemas.ts` | [josep-logica.md](docs/briefs/josep-logica.md) |
-| Rogger | Interfaz | `[R]` | `src/app`, `src/components`, `src/i18n` | [rogger-interfaz.md](docs/briefs/rogger-interfaz.md) |
+| Rogger | Lógica de dominio | `[J]` | `src/features/**`, `src/shared/types.ts`, `src/shared/schemas.ts` | [rogger-logica.md](docs/briefs/rogger-logica.md) |
+| Josep | Interfaz (vistas y diseño) | `[R]` | `src/app`, `src/components`, `src/i18n` | [josep-interfaz.md](docs/briefs/josep-interfaz.md) |
 
-La marca `[A]`, `[R]` o `[J]` aparece en la cabecera de cada archivo. Indica quién revisa, no quién puede escribir.
+La marca `[A]`, `[R]` o `[J]` aparece en la cabecera de cada archivo. Indica quién revisa, no quién puede escribir. Las letras vienen del primer reparto y ahora significan: `[R]` es la zona de interfaz (la lleva Josep) y `[J]` es la zona de lógica (la lleva Rogger). Mientras no se renombren las marcas, guíate por la columna "Zona principal".
 
 ## Qué es Cuadra, en una frase
 
@@ -24,8 +24,8 @@ Orden recomendado, unos 20 minutos:
 2. `.kiro/steering/product-rules.md`: lo que Cuadra es y lo que nunca debe decir que es.
 3. `.kiro/steering/architecture.md`: capas y quién importa a quién.
 4. Según tu rol:
-   - Rogger: `.kiro/steering/ux-accessibility.md` y `.kiro/steering/i18n-voice.md`.
-   - Josep: `.kiro/steering/security-privacy.md` y `docs/03-arquitectura-y-biometria.md`.
+   - Josep (interfaz): `.kiro/steering/ux-accessibility.md` y `.kiro/steering/i18n-voice.md`.
+   - Rogger (lógica): `.kiro/steering/security-privacy.md` y `docs/03-arquitectura-y-biometria.md`.
 5. Tu brief en `docs/briefs/`.
 
 Contexto del problema, para quien tenga tiempo: `docs/01-problema-y-usuarios.md`, `docs/02-alcance-mvp.md`, `docs/05-riesgos.md` y `docs/discovery/06-decisiones-abiertas.md`.
@@ -67,18 +67,18 @@ Nadie trabaja en `main`. Cada persona usa su propia rama y abre un PR hacia `mai
 ```
 main  ──●──●──●────────────────────────────  (solo entra por PR)
              \                      /
-              ●──●──●  rogger/<tema>        (PR)
               ●──●──●  josep/<tema>         (PR)
+              ●──●──●  rogger/<tema>        (PR)
 ```
 
 ```bash
 git checkout main
 git pull
-git checkout -b rogger/home       # o josep/agreements, según tu tarea
+git checkout -b josep/home        # o rogger/agreements, según tu tarea
 # trabajas, y luego:
 git add <archivos>
 git commit -m "Describe lo que cambió"
-git push -u origin rogger/home
+git push -u origin josep/home
 ```
 
 Reglas:
@@ -98,6 +98,6 @@ Reglas:
 
 ## Cómo coordinarse
 
-El contrato entre Rogger y Josep es `src/features/api` más `src/shared/types.ts`. Si Rogger necesita un dato o una función que no existe, lo pide a Josep por mensaje antes de inventarlo. Si Josep cambia una firma, avisa a Rogger en el mismo PR.
+El contrato entre Josep y Rogger es `src/features/api` más `src/shared/types.ts`. Si Josep necesita un dato o una función que no existe, se la pide a Rogger por mensaje antes de inventarla. Si Rogger cambia una firma, avisa a Josep en el mismo PR.
 
-Mientras una función de `features/` siga lanzando `Not implemented`, Rogger trabaja con datos de ejemplo locales en la pantalla. Esos datos se reemplazan por la llamada real a `api` cuando Josep la entregue.
+Mientras una función de `features/` siga lanzando `Not implemented`, Josep trabaja con datos de ejemplo locales en la pantalla. Esos datos se reemplazan por la llamada real a `api` cuando Rogger la entregue.
