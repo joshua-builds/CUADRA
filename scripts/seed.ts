@@ -33,6 +33,9 @@ const sha = (seed: string) => seed.repeat(64).slice(0, 64);
 const CREATOR = 'demo-maestro';
 const CLIENT = 'demo-cliente';
 
+// participantUids is a readonly tuple per agreement, so the compiler narrows includes to the creator only.
+const hasClient = (uids: readonly string[]): boolean => uids.includes(CLIENT);
+
 const agreements = [
   {
     id: 'demo-waiting',
@@ -89,12 +92,12 @@ async function main(): Promise<void> {
           confirmedAt: now - day,
         },
         {
-          uid: a.participantUids.includes(CLIENT) ? CLIENT : null,
+          uid: hasClient(a.participantUids) ? CLIENT : null,
           role: 'client',
           displayName: 'Sra. Mendoza',
           phoneHash: null,
           proofLevel: 'confirmed',
-          confirmedAt: a.participantUids.includes(CLIENT) ? now - day : null,
+          confirmedAt: hasClient(a.participantUids) ? now - day : null,
         },
       ],
       contentHash: sha(a.id.slice(-1)),
