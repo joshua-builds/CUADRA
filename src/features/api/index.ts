@@ -14,7 +14,9 @@
 import * as agreements from '../agreements';
 import * as confirmation from '../confirmation';
 import * as consent from '../consent';
+import * as conversation from '../conversation';
 import * as record from '../record';
+import * as session from '../session';
 import * as recording from '../recording';
 import * as stages from '../stages';
 import * as timeline from '../timeline';
@@ -27,6 +29,8 @@ export const api = {
   recording,
   confirmation,
   timeline,
+  conversation,
+  session,
 } as const;
 
 export type Api = typeof api;
