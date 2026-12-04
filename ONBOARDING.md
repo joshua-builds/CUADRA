@@ -34,7 +34,7 @@ Contexto del problema, para quien tenga tiempo: `docs/01-problema-y-usuarios.md`
 
 ## Arranque del entorno
 
-Requisitos: Node 20 o superior, Java 17 y Firebase CLI (`npm i -g firebase-tools`).
+Requisitos: Node 20 o superior, Java 21 o superior (el Firebase CLI actual rechaza versiones anteriores) y Firebase CLI (`npm i -g firebase-tools`).
 
 ```bash
 git pull

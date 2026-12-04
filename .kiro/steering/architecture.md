@@ -18,7 +18,7 @@ src/shared/      contracts       [A/R] -> nothing above
 
 ## The state machine is the backbone
 
-`src/shared/transitions.ts` holds the only valid status graph. The same table is mirrored in `firestore.rules` because the client is not a security boundary. `tests/rules/transitions.test.ts` compares the two so they cannot drift.
+`src/shared/transitions.ts` holds the only valid status graph. The same table is mirrored in `firestore.rules` because the client is not a security boundary. `tests/unit/rules-parity.test.ts` compares the two in both directions, so they cannot drift. It needs no emulator and runs with `npm test`.
 
 ## Evidence integrity
 

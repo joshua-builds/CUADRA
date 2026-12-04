@@ -22,7 +22,7 @@ React 18, TypeScript (strict), Vite, Tailwind, React Router, Zod, WebAuthn, and 
 
 ## Run it
 
-Needs Node 20 or later. The emulators also need Java 17 and the Firebase CLI (`npm i -g firebase-tools`).
+Needs Node 20 or later. The emulators also need Java 21 or later (the current Firebase CLI refuses older versions) and the Firebase CLI (`npm i -g firebase-tools`).
 
 ```bash
 npm install
@@ -30,7 +30,17 @@ npm install
 npm run emulators   # terminal 1
 npm run seed        # terminal 2: demo agreements
 npm run dev         # terminal 3
-```
+```n
+`npm run seed` prints a single-use counterpart link for the `demo-waiting` agreement. Open it in a private window to try the counterpart flow: one tap to confirm, or "No quiero confirmar".
+
+Security rules tests run against the emulator, not a real project: `npm run test:rules`. `npm test` runs the rest and needs no emulator.
+
+### What the demo does not prove
+
+- **The fingerprint is verified in the browser.** In this demo no server checks a WebAuthn signature, so a `signed` proof level is a claim the rules cannot verify. Production needs a server step (open decision D2, option A, Cloud Functions).
+- **The counterpart's session is anonymous.** It is lost if the browser data is cleared, and so is their place in the agreement.
+- **Stages adding up to the total** is checked on the device, not in the rules.
+- **Payments are simulated.** No money moves anywhere.
 
 ## Repository map
 
