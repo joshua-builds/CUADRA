@@ -53,6 +53,11 @@ Screens reach data only through `src/features/api`. See `.kiro/steering/architec
 - `.kiro/specs/`: what to build, with requirements, design and tasks.
 - `docs/discovery/`: problem, users, legal notes, risks and open decisions (in Spanish).
 
+## Known limitations
+
+- **Redaction leaks.** `src/features/record/redact.ts` removes 8-digit DNI numbers, 9-digit mobile phones (with optional `+51`) and the display names of the two parties. It does not catch numbers dictated in words ("nueve uno dos..."), names that are not the two display names, or landlines, carné, RUC and passport numbers. El audio crudo se envía a Gemini; redact solo protege el texto.
+- **Confidence threshold.** Model suggestions below `REVIEW_THRESHOLD` (0.7, in `src/lib/ai.ts`) are left blank. The value is a starting point, to be calibrated with real use.
+
 ## License
 
 MIT. See `LICENSE`.
