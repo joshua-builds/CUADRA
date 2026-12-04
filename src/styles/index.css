@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
 @import './tokens.css';
 
 @tailwind base;
@@ -12,8 +13,11 @@
   }
 
   body {
-    @apply bg-surface text-ink antialiased;
+    @apply text-ink antialiased;
+    background: linear-gradient(155deg, #d5f0ec 0%, #e7f7f0 48%, #fcefd8 100%) fixed;
+    min-height: 100dvh;
     font-family:
+      'Plus Jakarta Sans',
       system-ui,
       -apple-system,
       'Segoe UI',
@@ -35,4 +39,48 @@
       transition-duration: 0.01ms !important;
     }
   }
+}
+
+
+@layer components {
+  .glass-panel {
+    background: rgba(255, 255, 255, 0.72);
+    backdrop-filter: blur(24px) saturate(160%);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    box-shadow:
+      inset 1px 1px 0 rgba(255, 255, 255, 0.5),
+      0 14px 34px -10px rgba(0, 90, 91, 0.16);
+  }
+}
+
+.dark body {
+  background: linear-gradient(155deg, #04151b 0%, #07262b 52%, #132128 100%) fixed;
+}
+.dark .glass-panel {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, 0.22),
+    0 16px 38px -10px rgba(0, 0, 0, 0.55);
+}
+.dark .glass-panel input,
+.dark input {
+  color: rgb(240 253 251);
+}
+
+.field {
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(0, 90, 91, 0.25);
+}
+.dark .field {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+.dark .field::placeholder {
+  color: rgb(184 218 214 / 0.7);
+}
+input,
+textarea {
+  color: rgb(var(--cuadra-ink));
 }

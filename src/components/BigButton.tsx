@@ -11,8 +11,8 @@ interface BigButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-brand text-white active:bg-brand-ink',
-  secondary: 'bg-white text-ink ring-1 ring-inset ring-black/10 active:bg-black/5',
+  primary: 'bg-gradient-to-b from-[#0d7a6f] to-brand text-white shadow-lg shadow-brand/30 active:brightness-90',
+  secondary: 'glass-panel text-ink active:bg-white/90',
   danger: 'bg-danger text-white active:brightness-90',
 };
 

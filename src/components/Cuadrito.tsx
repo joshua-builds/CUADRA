@@ -20,11 +20,11 @@ export default function Cuadrito({ mood = 'idle', size = 120 }: CuadritoProps) {
       className={mood === 'listening' ? 'motion-safe:animate-pulse' : undefined}
     >
       <ellipse cx="50" cy="90" rx="30" ry="4" fill="rgb(24 22 32 / 0.12)" />
-      <rect x="14" y="62" width="14" height="18" rx="6" fill="rgb(22 128 85)" />
-      <rect x="72" y="62" width="14" height="18" rx="6" fill="rgb(22 128 85)" />
-      <rect x="26" y="26" width="48" height="48" rx="14" fill="rgb(91 46 155)" />
+      <rect x="14" y="62" width="14" height="18" rx="6" fill="#15803d" />
+      <rect x="72" y="62" width="14" height="18" rx="6" fill="#15803d" />
+      <rect x="26" y="26" width="48" height="48" rx="14" fill="#0d7a6f" />
       <rect x="34" y="34" width="32" height="32" rx="8" fill="none" stroke="white" strokeOpacity="0.55" strokeWidth="3" />
-      <circle cx="50" cy="24" r="14" fill="rgb(22 128 85)" />
+      <circle cx="50" cy="24" r="14" fill="#15803d" />
       <circle cx="45" cy="21" r="2.6" fill="white" />
       <circle cx="55" cy="21" r="2.6" fill="white" />
       <circle cx="45" cy="21.4" r="1.2" fill="rgb(24 22 32)" />

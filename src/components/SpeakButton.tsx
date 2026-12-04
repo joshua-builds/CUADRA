@@ -38,7 +38,7 @@ export default function SpeakButton({ text, label = 'Escuchar' }: SpeakButtonPro
       type="button"
       onClick={toggle}
       aria-pressed={speaking}
-      className="inline-flex min-h-tap items-center gap-2 rounded-xl2 bg-white px-4 py-3 text-lg font-medium text-brand ring-1 ring-inset ring-brand/30 active:bg-brand/5"
+      className="inline-flex min-h-tap items-center gap-2 field rounded-xl2 px-4 py-3 text-lg font-medium text-brand ring-1 ring-inset ring-brand/30 active:bg-brand/5"
     >
       <span aria-hidden="true">{speaking ? '\u23F8' : '\u25B6'}</span>
       {speaking ? 'Detener' : label}
