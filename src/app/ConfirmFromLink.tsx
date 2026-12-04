@@ -5,7 +5,7 @@ import { useTranslation } from '@/i18n';
  *
  * Counterpart entry point. Summary on screen and as audio, then one tap. No install, no account.
  *
- * Owner: [R]. Screens read and write exclusively through \src/features/api\.
+ * Owner: [J]. Screens read and write exclusively through \src/features/api\.
  * Importing Firebase here is a review blocker. See .kiro/steering/architecture.md.
  */
 export default function ConfirmFromLink() {

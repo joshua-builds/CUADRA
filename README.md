@@ -34,14 +34,14 @@ npm run dev         # terminal 3
 
 ## Repository map
 
-`[A]` architect, `[R]` Rogger, `[J]` Josep. The marker is repeated in each file header and means review responsibility, not exclusive write access.
+`[A]` architect, `[R]` Rogger (domain logic), `[J]` Josep (interface). The letter is the initial of the person. The marker is repeated in each file header and means review responsibility, not exclusive write access.
 
 | Path | Owner | What lives there |
 |---|---|---|
 | `.kiro/` | A | Steering, specs, hooks and MCP config |
 | `.github/` | A | CI, deploy, PR template |
-| `src/app`, `src/components`, `src/i18n` | R | Screens, UI components, Spanish and English strings |
-| `src/features/**`, `src/shared/types.ts`, `src/shared/schemas.ts` | J | Domain logic and data contracts |
+| `src/app`, `src/components`, `src/i18n` | J | Screens, UI components, Spanish and English strings |
+| `src/features/**`, `src/shared/types.ts`, `src/shared/schemas.ts` | R | Domain logic and data contracts |
 | `src/lib`, `src/shared/transitions.ts`, `src/styles` | A | Firebase, App Check, AI, metrics, speech, WebAuthn config, state machine, tokens |
 | `firestore.rules`, `storage.rules`, `tests/rules`, `scripts` | A | Security rules, their tests, demo data |
 

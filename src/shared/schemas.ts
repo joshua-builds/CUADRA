@@ -1,7 +1,7 @@
 /**
  * Runtime validation.
  *
- * Owner: [J]. Anything crossing a boundary is parsed here: user input, model
+ * Owner: [R]. Anything crossing a boundary is parsed here: user input, model
  * output, and documents read back from Firestore. TypeScript types do not
  * survive the network, so the boundary needs a runtime check.
  */

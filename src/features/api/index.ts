@@ -1,7 +1,7 @@
 /**
  * The only module screens are allowed to import for data.
  *
- * Owner: [J]. Everything in src/app and src/components goes through this facade.
+ * Owner: [R]. Everything in src/app and src/components goes through this facade.
  * Two reasons, both practical:
  *
  *   1. Screens stay testable without Firebase running.

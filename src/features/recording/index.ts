@@ -1,7 +1,7 @@
 /**
  * Capturing the voice note and photos.
  *
- * Owner: [J]. Audio plus up to three photos. No mandatory video: it costs the
+ * Owner: [R]. Audio plus up to three photos. No mandatory video: it costs the
  * user data they pay for by the megabyte, it fails without signal, and filming
  * your own face is where people abandon the flow.
  *

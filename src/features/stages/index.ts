@@ -1,7 +1,7 @@
 /**
  * Stages and simulated payments.
  *
- * Owner: [J]. No money moves anywhere in this product. Every payment is
+ * Owner: [R]. No money moves anywhere in this product. Every payment is
  * simulated, and the interface says so on each screen that shows one. Shipping
  * real payments would require a licensed provider and a different compliance
  * posture entirely. See .kiro/steering/product-rules.md.

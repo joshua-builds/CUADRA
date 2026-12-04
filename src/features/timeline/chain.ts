@@ -1,7 +1,7 @@
 /**
  * Hash chain of the event log.
  *
- * Owner: [J]. Each event stores the hash of the one before it, so an edited,
+ * Owner: [R]. Each event stores the hash of the one before it, so an edited,
  * reordered or missing event is detectable by anyone who reads the log.
  *
  * What the hash covers (version 1): agreementId, seq, kind, summary, actorUid,

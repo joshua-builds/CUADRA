@@ -1,7 +1,7 @@
 /**
  * Local redaction of a transcript, before anything is sent to a model.
  *
- * Owner: [J]. Pure functions, no I/O, nothing is logged. When in doubt they
+ * Owner: [R]. Pure functions, no I/O, nothing is logged. When in doubt they
  * redact too much: losing a word is cheaper than leaking an identifier.
  *
  * What is redacted (decisions agreed with the team):

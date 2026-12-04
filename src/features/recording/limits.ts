@@ -1,7 +1,7 @@
 /**
  * Limits on what one agreement may capture.
  *
- * Owner: [J]. Pure checks, no I/O, so they run before a byte is uploaded. The
+ * Owner: [R]. Pure checks, no I/O, so they run before a byte is uploaded. The
  * result carries codes and numbers, never user-facing text: the screens own the
  * wording (see i18n-voice.md).
  *

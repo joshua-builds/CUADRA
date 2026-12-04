@@ -1,7 +1,7 @@
 /**
  * Confirmation, on both sides.
  *
- * Owner: [J].
+ * Owner: [R].
  *
  * Creator: WebAuthn with the device fingerprint. The challenge embeds the
  * agreement's content hash, which is what ties the signature to this exact text

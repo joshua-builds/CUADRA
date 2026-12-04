@@ -1,7 +1,7 @@
 /**
  * The append-only event log.
  *
- * Owner: [J]. Nothing is ever edited or deleted. A correction is a new event
+ * Owner: [R]. Nothing is ever edited or deleted. A correction is a new event
  * that points at the old one, because a history that can be rewritten is not
  * evidence of anything.
  *

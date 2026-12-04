@@ -1,7 +1,7 @@
 /**
  * Turning dictation into structured terms.
  *
- * Owner: [J]. The model drafts, the user decides. A suggestion below the
+ * Owner: [R]. The model drafts, the user decides. A suggestion below the
  * confidence threshold is shown as an empty field rather than a guess, because a
  * confidently wrong amount is worse than a blank one.
  *

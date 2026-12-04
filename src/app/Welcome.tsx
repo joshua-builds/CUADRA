@@ -5,7 +5,7 @@ import { useTranslation } from '@/i18n';
  *
  * First run. Explains in one sentence what Cuadra does and offers a single action. No sign-up wall.
  *
- * Owner: [R]. Screens read and write exclusively through \src/features/api\.
+ * Owner: [J]. Screens read and write exclusively through \src/features/api\.
  * Importing Firebase here is a review blocker. See .kiro/steering/architecture.md.
  */
 export default function Welcome() {

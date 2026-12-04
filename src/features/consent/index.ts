@@ -1,7 +1,7 @@
 /**
  * Data-notice consent.
  *
- * Owner: [J]. Consent is recorded before any capture starts, and the exact text
+ * Owner: [R]. Consent is recorded before any capture starts, and the exact text
  * version the user saw is stored with it. A later wording change must not be
  * able to rewrite what someone agreed to.
  *

@@ -7,10 +7,10 @@ Lee este archivo primero. Después lee tu brief en `docs/briefs/`.
 | Quién | Rol | Marca | Zona principal | Brief |
 |---|---|---|---|---|
 | Joshua | Arquitecto | `[A]` | `src/lib`, `src/styles`, `src/shared/transitions.ts`, reglas de Firebase, CI, `.kiro/` | n/a |
-| Rogger | Lógica de dominio | `[J]` | `src/features/**`, `src/shared/types.ts`, `src/shared/schemas.ts` | [rogger-logica.md](docs/briefs/rogger-logica.md) |
-| Josep | Interfaz (vistas y diseño) | `[R]` | `src/app`, `src/components`, `src/i18n` | [josep-interfaz.md](docs/briefs/josep-interfaz.md) |
+| Rogger | Lógica de dominio | `[R]` | `src/features/**`, `src/shared/types.ts`, `src/shared/schemas.ts` | [rogger-logica.md](docs/briefs/rogger-logica.md) |
+| Josep | Interfaz (vistas y diseño) | `[J]` | `src/app`, `src/components`, `src/i18n` | [josep-interfaz.md](docs/briefs/josep-interfaz.md) |
 
-La marca `[A]`, `[R]` o `[J]` aparece en la cabecera de cada archivo. Indica quién revisa, no quién puede escribir. Las letras vienen del primer reparto y ahora significan: `[R]` es la zona de interfaz (la lleva Josep) y `[J]` es la zona de lógica (la lleva Rogger). Mientras no se renombren las marcas, guíate por la columna "Zona principal".
+La marca `[A]`, `[R]` o `[J]` aparece en la cabecera de cada archivo. Indica quién revisa, no quién puede escribir. La letra es la inicial de la persona: `[A]` Joshua (arquitecto), `[R]` Rogger (lógica de dominio) y `[J]` Josep (interfaz). La marca no limita quién puede escribir.
 
 ## Qué es Cuadra, en una frase
 

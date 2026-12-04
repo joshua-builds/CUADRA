@@ -5,7 +5,7 @@ import { useTranslation } from '@/i18n';
  *
  * Unknown or expired route. An expired invite link lands here with an explanation.
  *
- * Owner: [R]. Screens read and write exclusively through \src/features/api\.
+ * Owner: [J]. Screens read and write exclusively through \src/features/api\.
  * Importing Firebase here is a review blocker. See .kiro/steering/architecture.md.
  */
 export default function NotFound() {

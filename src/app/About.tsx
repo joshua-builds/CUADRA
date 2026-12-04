@@ -5,7 +5,7 @@ import { useTranslation } from '@/i18n';
  *
  * What Cuadra is and what it is not. States the proof level in plain words. Required by product-rules.
  *
- * Owner: [R]. Screens read and write exclusively through \src/features/api\.
+ * Owner: [J]. Screens read and write exclusively through \src/features/api\.
  * Importing Firebase here is a review blocker. See .kiro/steering/architecture.md.
  */
 export default function About() {

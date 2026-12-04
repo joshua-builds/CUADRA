@@ -1,7 +1,7 @@
 /**
  * Money helpers.
  *
- * Owner: [J]. Amounts are integers of minor units (céntimos), never floats.
+ * Owner: [R]. Amounts are integers of minor units (céntimos), never floats.
  */
 import type { Money } from './types';
 

@@ -1,7 +1,7 @@
 /**
  * Agreement lifecycle.
  *
- * Owner: [J]. Every status change passes through assertTransition before it is
+ * Owner: [R]. Every status change passes through assertTransition before it is
  * written, and the same table is enforced again in firestore.rules. The client
  * check is for a good error message; the rules check is the one that matters.
  */

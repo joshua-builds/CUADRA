@@ -1,7 +1,7 @@
 /**
  * Validation of a stage plan: how an agreement's total is split into stages.
  *
- * Owner: [J]. Pure functions, no I/O. The result carries issue codes and numbers,
+ * Owner: [R]. Pure functions, no I/O. The result carries issue codes and numbers,
  * never user-facing text: the screens own the wording (see i18n-voice.md).
  *
  * Rules:

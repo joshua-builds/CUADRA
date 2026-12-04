@@ -1,7 +1,7 @@
 /**
  * Content hash of an agreement's terms.
  *
- * Owner: [J]. The hash is embedded in the WebAuthn challenge, so it ties a
+ * Owner: [R]. The hash is embedded in the WebAuthn challenge, so it ties a
  * confirmation to this exact text. Two phones must produce the same hash for the
  * same terms, and the format must never change silently: a change here makes
  * every stored hash unverifiable. If the format has to change, bump

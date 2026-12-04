@@ -7,11 +7,11 @@ inclusion: always
 ## Layers
 
 ```
-src/app/         screens         [R]   -> components, features/api, i18n
-src/components/  presentation    [R]   -> shared types, lib/speak
-src/features/    domain logic    [J]   -> lib, shared
+src/app/         screens         [J]   -> components, features/api, i18n
+src/components/  presentation    [J]   -> shared types, lib/speak
+src/features/    domain logic    [R]   -> lib, shared
 src/lib/         platform edges  [A]   -> shared
-src/shared/      contracts       [A/J] -> nothing above
+src/shared/      contracts       [A/R] -> nothing above
 ```
 
 **Screens reach data only through `src/features/api`.** A Firebase import in `src/app` or `src/components` is a review blocker. Screens stay testable without an emulator, and the offline queue, hash chain and transition guard live in one place so nothing can skip them.
@@ -48,4 +48,4 @@ Counterpart confirmation, passkey verification, account deletion and PDF generat
 
 ## Ownership
 
-`[A]` architect, `[R]` Rogger (interface), `[J]` Josep (domain logic). The marker sits in each file header and means review responsibility, not exclusive write access.
+`[A]` architect, `[R]` Rogger (domain logic), `[J]` Josep (interface). The letter is the initial of the person. The marker sits in each file header and means review responsibility, not exclusive write access.

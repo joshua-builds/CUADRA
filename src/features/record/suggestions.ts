@@ -1,7 +1,7 @@
 /**
  * Merging model suggestions into the user's draft.
  *
- * Owner: [J]. The model drafts, the user decides. Rules:
+ * Owner: [R]. The model drafts, the user decides. Rules:
  *   - A suggestion is used only when its confidence is a number from 0 to 1 and
  *     is at or above REVIEW_THRESHOLD. Anything else, NaN included, counts as low
  *     and the field stays blank.

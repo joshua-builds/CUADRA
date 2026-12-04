@@ -5,7 +5,7 @@ import { useTranslation } from '@/i18n';
  *
  * Creator signs with the device fingerprint through WebAuthn. The challenge embeds the record hash.
  *
- * Owner: [R]. Screens read and write exclusively through \src/features/api\.
+ * Owner: [J]. Screens read and write exclusively through \src/features/api\.
  * Importing Firebase here is a review blocker. See .kiro/steering/architecture.md.
  */
 export default function Confirm() {
