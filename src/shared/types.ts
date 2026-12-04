@@ -89,8 +89,14 @@ export interface Agreement {
   readonly id: string;
   readonly status: AgreementStatus;
   readonly terms: DraftTerms;
-  readonly participants: readonly Participant[];
-  /** Denormalised for querying. Mirrors participants[].uid, nulls dropped. */
+  /**
+   * Keyed by role, not a list. The counterpart joins through a link and cannot read the
+   * agreement first, so the join has to be a dot-path update of one entry
+   * (`participants.client.uid`), which an array cannot express. The creator holds
+   * whichever role `createdBy` matches. The other entry has `uid: null` until the join.
+   */
+  readonly participants: Readonly<Record<Role, Participant>>;
+  /** Denormalised for querying. Mirrors the non-null participants uids. */
   readonly participantUids: readonly string[];
 
   /** SHA-256 over the canonical terms. Embedded in the WebAuthn challenge. */
@@ -105,6 +111,10 @@ export interface Agreement {
 
   readonly createdBy: string;
   readonly updatedAt: number;
+  /** Id of the consent record under users/{uid}/consents. Required before any capture. */
+  readonly consentId: string | null;
+  /** Id (SHA-256 of the token) of the invite currently usable. Null until invited. */
+  readonly inviteHash: string | null;
 }
 
 export interface Stage {

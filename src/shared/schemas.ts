@@ -76,7 +76,7 @@ export const agreementSchema = z.object({
   id: z.string().min(1),
   status: agreementStatusSchema,
   terms: draftTermsSchema,
-  participants: z.array(participantSchema).length(2),
+  participants: z.object({ provider: participantSchema, client: participantSchema }),
   participantUids: z.array(z.string().min(1)).max(2),
   contentHash: sha256Schema,
   chainHead: sha256Schema.nullable(),
@@ -84,6 +84,8 @@ export const agreementSchema = z.object({
   certifiedAt: z.number().int().positive().nullable(),
   createdBy: z.string().min(1),
   updatedAt: z.number().int().positive(),
+  consentId: z.string().min(1).max(128).nullable(),
+  inviteHash: sha256Schema.nullable(),
 });
 
 export const stageSchema = z.object({
