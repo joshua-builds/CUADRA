@@ -100,6 +100,89 @@ function splitLast(text: string, sep: string): [string, string] {
   return [text.slice(0, i), text.slice(i + 1)];
 }
 
+const MONEY_CUE = /\b(soles?|sol|lucas?|dolares?|precio|cobro|cobra|cobrar|cobrare|cuesta|sale|pago|pagar|pagan|total|todo costo)\b/;
+
+/**
+ * True when the sentence talks about money, so a lone number in it can be read as a price.
+ * "pinto 3 cuartos" has a number but no price; "cobro 800" has both.
+ */
+export function hasMoneyCue(text: string): boolean {
+  return MONEY_CUE.test(normalize(text)) || /s\/|\$/i.test(text);
+}
+
+const MONTHS = [
+  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+  'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
+] as const;
+const WEEKDAYS = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'] as const;
+
+const iso = (y: number, m: number, d: number): string =>
+  `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+
+function validDay(y: number, m: number, d: number): boolean {
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+/**
+ * Reads one delivery date, relative to `today` (the device date, America/Lima implied).
+ * The result is always read back to the person before it is kept.
+ *
+ *   "hoy", "mañana", "pasado mañana"
+ *   "el viernes"            the next Friday (a week from now if today is Friday)
+ *   "el 20 de diciembre"    this year, or next year if that day already passed
+ *   "20/12", "20-12-2026"
+ *   "a fin de mes"          the last day of this month
+ *
+ * Returns null when there is no date, or more than one kind of date in the sentence.
+ */
+export function parseDate(text: string, today: Date): string | null {
+  const n = normalize(text);
+  const y0 = today.getFullYear();
+  const m0 = today.getMonth() + 1;
+  const d0 = today.getDate();
+  const base = Date.UTC(y0, m0 - 1, d0);
+  const plusDays = (k: number) => {
+    const dt = new Date(base + k * 86_400_000);
+    return iso(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
+  };
+  const found: string[] = [];
+
+  if (/\bpasado manana\b/.test(n)) found.push(plusDays(2));
+  else if (/\bmanana\b/.test(n)) found.push(plusDays(1));
+  if (/\bhoy\b/.test(n)) found.push(plusDays(0));
+  if (/\bfin de mes\b/.test(n)) found.push(iso(y0, m0, new Date(Date.UTC(y0, m0, 0)).getUTCDate()));
+
+  const named = new RegExp(`\\b(\\d{1,2}) de (${MONTHS.join('|')})(?: de(?:l)? (\\d{4}))?\\b`).exec(n);
+  if (named) {
+    const d = Number(named[1]);
+    const m = MONTHS.indexOf(named[2] as (typeof MONTHS)[number]) + 1;
+    let y = named[3] ? Number(named[3]) : y0;
+    if (!named[3] && (m < m0 || (m === m0 && d < d0))) y += 1;
+    if (validDay(y, m, d)) found.push(iso(y, m, d));
+  }
+
+  const numeric = /\b(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?\b/.exec(text);
+  if (numeric && !named) {
+    const d = Number(numeric[1]);
+    const m = Number(numeric[2]);
+    let y = numeric[3] ? Number(numeric[3]) : y0;
+    if (y < 100) y += 2000;
+    if (!numeric[3] && (m < m0 || (m === m0 && d < d0))) y += 1;
+    if (validDay(y, m, d)) found.push(iso(y, m, d));
+  }
+
+  const weekday = new RegExp(`\\b(${WEEKDAYS.join('|')})\\b`).exec(n);
+  if (weekday && !named && !numeric) {
+    const target = WEEKDAYS.indexOf(weekday[1] as (typeof WEEKDAYS)[number]);
+    const diff = (target - today.getDay() + 7) % 7 || 7;
+    found.push(plusDays(diff));
+  }
+
+  const unique = [...new Set(found)];
+  return unique.length === 1 ? (unique[0] as string) : null;
+}
+
 const YES = /^(si|sip|claro|correcto|exacto|esta bien|ok|okey|dale|asi es|de acuerdo|eso es|ya)\b/;
 const NO = /^(no|nop|negativo|esta mal|incorrecto)\b/;
 

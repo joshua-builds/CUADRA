@@ -11,6 +11,7 @@
 import { give, CURRENT_NOTICE_VERSION } from '@/features/consent';
 import type { Firestore } from 'firebase/firestore';
 import { browserMicrophone, synthesisTts, webSpeechStt, type SpeechToText } from './adapters';
+import { createCatalogEngine } from './catalogEngine';
 import { createConversation, type Conversation, type ConversationDeps } from './controller';
 import type { ConversationEngine } from './engine';
 import type { Translate } from './script';
@@ -21,14 +22,21 @@ export { initialState, step, type ConversationEvent, type ConversationState, typ
 export { createConversation, type Conversation, type ConversationDeps } from './controller';
 export { renderLines, renderUtterance, renderValue } from './script';
 export * as adapters from './adapters';
+export { createCatalogEngine, type CatalogEngine } from './catalogEngine';
+export { checkForbidden } from './forbidden';
+export { notesToDraft, type Draft } from './draft';
 
 export interface VoiceConversationOptions {
   db: Firestore;
   uid: string;
   locale: 'es' | 'en';
   t: Translate;
-  engine: ConversationEngine;
-  /** Defaults to the browser's recognition. Pass recorderStt to use an AI transcriber (D4). */
+  /** Defaults to the catalog engine (Rogger's catalog, classifier and question rules). */
+  engine?: ConversationEngine;
+  /**
+   * Defaults to the browser's recognition (decision D4 for the demo). In Chrome the audio
+   * goes to Google's servers; the spoken notice says so. recorderStt is ready for Gemini.
+   */
   stt?: SpeechToText;
   onDraft?: ConversationDeps['onDraft'];
 }
@@ -39,7 +47,8 @@ export function createVoiceConversation(options: VoiceConversationOptions): Conv
     stt: options.stt ?? webSpeechStt(lang),
     tts: synthesisTts(lang),
     mic: browserMicrophone(),
-    engine: options.engine,
+    engine: options.engine ?? createCatalogEngine(),
+    locale: options.locale,
     t: options.t,
     recordConsent: async ({ channel, heard }) => {
       await give(

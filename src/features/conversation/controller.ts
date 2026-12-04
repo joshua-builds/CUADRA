@@ -25,6 +25,8 @@ export interface ConversationDeps {
   /** Stores consent. Must resolve only once it is saved. */
   recordConsent(input: { channel: ConsentChannel; heard: boolean }): Promise<void>;
   t: Translate;
+  /** Language of the words on screen and of dates in words. Defaults to Spanish. */
+  locale?: 'es' | 'en';
   timers?: Timers;
   /** First quiet spell, then the second one. Starting values to calibrate (spec S3). */
   silenceMs?: readonly [number, number];
@@ -88,7 +90,7 @@ export function createConversation(deps: ConversationDeps, from: ConversationSta
     switch (effect.type) {
       case 'say': {
         const seq = ++speechSeq;
-        const text = renderLines(effect.lines, deps.t).join(' ');
+        const text = renderLines(effect.lines, deps.t, deps.locale ?? 'es').join(' ');
         void deps.tts.speak(text).then(({ completed }) => {
           if (seq === speechSeq) send({ type: 'SPEECH_DONE', completed });
         });
@@ -174,7 +176,7 @@ export function createConversation(deps: ConversationDeps, from: ConversationSta
 
   return {
     getState: () => state,
-    getCaption: () => renderLines(state.caption, deps.t),
+    getCaption: () => renderLines(state.caption, deps.t, deps.locale ?? 'es'),
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
