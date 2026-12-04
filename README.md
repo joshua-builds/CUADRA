@@ -63,6 +63,15 @@ Screens reach data only through `src/features/api`. See `.kiro/steering/architec
 - `.kiro/specs/`: what to build, with requirements, design and tasks.
 - `docs/discovery/`: problem, users, legal notes, risks and open decisions (in Spanish).
 
+## Assumptions
+
+- **Proof level before anyone confirms.** `Participant.proofLevel` starts at `'confirmed'` with `confirmedAt: null`, because the type has no "none" level. `confirmedAt` is what says nobody has confirmed yet.
+- **`updateTerms` is stricter than the Firestore rules, on purpose.** Only the creator may edit terms (the rules allow any participant), and terms of a `cancelled` agreement cannot change (the rules freeze them from `signed` on, which leaves `cancelled` editable). The rules are still the real boundary.
+
+- **Every status change leaves an event.** Each move of the agreement and of a stage has its own `AgreementEvent['kind']` (23 kinds in total), and the status change and its event are written in one step. `dispute_resolved` is one kind for both ways out of a dispute (to `active` and to `completed`), told apart by the summary. Planning stages records `stages_planned` in the same step as the plan: if the event fails, the plan is not saved. One kind has no code path yet, `stage_fix_requested`, because the stage state machine has no move for it. It waits for Joshua's decision. Tests walk both state machines and fail if an allowed move has no event.
+- **Stage roles are declared by the caller.** `setStatus(stageId, from, to, role)` and `simulatePayment(stageId, role)` take the role of whoever acts (`'provider'` or `'client'`, as in `types.ts`). Only the provider may deliver and only the client may approve and pay; anyone else gets a `StageRoleError`. The module cannot prove who is calling, so this gives a clear error and is not a security boundary: `firestore.rules` still has to enforce it. Starting, disputing and resolving a stage to `in_progress` take either role. `setStatus` never moves a stage to `paid` (it throws `UseSimulatePaymentError`), so a disputed stage is paid in two steps: resolved to `delivered` with `setStatus`, then paid with `simulatePayment`. The move `disputed -> paid` of the stage state machine is therefore not reachable through this module. `simulatePayment` pays only a `delivered` stage, stores a `SIM-` reference built from the hash of its `stage_paid` event, and nothing is charged.
+- **`updateTerms` records `terms_corrected` even when the text did not change.** Every call is a correction the creator submitted, so every call leaves an event.
+
 ## Known limitations
 
 - **Redaction leaks.** `src/features/record/redact.ts` removes 8-digit DNI numbers, 9-digit mobile phones (with optional `+51`) and the display names of the two parties. It does not catch numbers dictated in words ("nueve uno dos..."), names that are not the two display names, or landlines, carné, RUC and passport numbers. El audio crudo se envía a Gemini; redact solo protege el texto.

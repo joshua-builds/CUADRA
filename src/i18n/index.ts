@@ -8,12 +8,19 @@
  *
  * Owner: [J]. See .kiro/steering/i18n-voice.md.
  */
+import demoEn from './demo.en.json';
+import demoEs from './demo.es.json';
 import en from './en.json';
 import es from './es.json';
 
 export type Locale = 'es' | 'en';
 
-const BUNDLES: Record<Locale, Record<string, string>> = { es, en };
+// The demo screens keep their own strings in demo.*.json so they never collide with the
+// conversation strings in es.json and en.json.
+const BUNDLES: Record<Locale, Record<string, string>> = {
+  es: { ...es, ...demoEs },
+  en: { ...en, ...demoEn },
+};
 
 let active: Locale = 'es';
 
