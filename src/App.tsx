@@ -5,6 +5,7 @@ import AgreementLive from './app/AgreementLive';
 import Confirm from './app/Confirm';
 import ConfirmFromLink from './app/ConfirmFromLink';
 import Consent from './app/Consent';
+import History from './app/History';
 import Home from './app/Home';
 import Invite from './app/Invite';
 import NewRecord from './app/NewRecord';
@@ -38,6 +39,7 @@ export const router = createBrowserRouter([
 
   // Live agreement: stages, simulated payments, timeline
   { path: '/acuerdo/:agreementId', element: <AgreementLive /> },
+  { path: '/acuerdo/:agreementId/historial', element: <History /> },
 
   { path: '/acerca', element: <About /> },
   { path: '*', element: <NotFound /> },
