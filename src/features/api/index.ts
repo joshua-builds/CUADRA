@@ -14,6 +14,7 @@
 import * as agreements from '../agreements';
 import * as confirmation from '../confirmation';
 import * as consent from '../consent';
+import * as demo from '../demo';
 import * as conversation from '../conversation';
 import * as record from '../record';
 import * as session from '../session';
@@ -31,9 +32,14 @@ export const api = {
   timeline,
   conversation,
   session,
+  demo,
 } as const;
 
 export type Api = typeof api;
+
+/** Types the screens need, so they never import below this facade. */
+export type { Agreement, AgreementEvent, Money, Participant, Stage } from '@/shared/types';
+export type { Conversation, ConversationState, Note } from '../conversation';
 
 /** Thrown when a write was accepted locally but has not reached the server yet. */
 export class QueuedOfflineError extends Error {

@@ -20,7 +20,7 @@ export * from './types';
 export { MAX_QUESTIONS, type ConversationEngine, type EngineInput, type EngineTurn } from './engine';
 export { initialState, step, type ConversationEvent, type ConversationState, type Effect } from './machine';
 export { createConversation, type Conversation, type ConversationDeps } from './controller';
-export { renderLines, renderUtterance, renderValue } from './script';
+export { dateInWords, renderLines, renderUtterance, renderValue } from './script';
 export * as adapters from './adapters';
 export { createCatalogEngine, type CatalogEngine } from './catalogEngine';
 export { checkForbidden } from './forbidden';
