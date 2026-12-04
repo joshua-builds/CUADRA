@@ -1,112 +1,160 @@
-import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import BigButton from '@/components/BigButton';
-import Cuadrito from '@/components/Cuadrito';
-import { computeContentHash } from '@/features/agreements/contentHash';
-import { confirmCreator, getAgreement } from '@/features/demo/store';
-import { useTranslation } from '@/i18n';
-import { formatMoney } from '@/shared/money';
-
 /**
- * Review screen.
+ * Review: the summary of what Cuadrito wrote down, with amount in digits and in words, the
+ * stages, the record notice, and the confirmation. The fingerprint is SIMULATED in this
+ * demo and the button says so.
  *
- * Shows what Cuadrito wrote down, exactly as it will be sealed, before confirming. The
- * confirmation here is a demonstration: no fingerprint is read or stored.
- *
- * Owner: [J].
+ * Owner: [J]. Screens read and write exclusively through src/features/api.
  */
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import MoneyBadge from '@/components/MoneyBadge';
+import Screen, { Action } from '@/components/Screen';
+import { api } from '@/features/api';
+import { useTranslation } from '@/i18n';
+
 export default function Review() {
   const { t, locale } = useTranslation();
   const navigate = useNavigate();
-  const { agreementId } = useParams();
-  const agreement = agreementId ? getAgreement(agreementId) : undefined;
-  const [seal, setSeal] = useState('');
+  const draft = api.demo.getPendingDraft();
+  const [name, setName] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!agreement) return;
-    let alive = true;
-    computeContentHash(agreement.terms).then(
-      (hash) => {
-        if (alive) setSeal(hash.slice(0, 12));
-      },
-      () => undefined,
-    );
-    return () => {
-      alive = false;
-    };
-  }, [agreement?.id]);
+    void api.demo.ensureDemo();
+  }, []);
 
-  if (!agreement) {
+  if (!draft) {
     return (
-      <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 p-4">
-        <p className="text-xl text-ink">{t('demo.review.notFound')}</p>
-        <Link to="/nuevo" className="text-lg font-medium text-brand underline">
-          {t('demo.review.redo')}
-        </Link>
-      </main>
+      <Screen title={t('review.title')} listenText={t('review.noDraft')}>
+        <p className="text-xl">{t('review.noDraft')}</p>
+        <Action onClick={() => navigate('/')}>{t('review.talkAgain')}</Action>
+      </Screen>
     );
   }
 
-  const { terms } = agreement;
-  const none = t('constancia.notDefined');
-  const date = terms.deadline ? safeDate(terms.deadline, locale) : none;
-  const rows: Array<[string, string]> = [
-    [t('cuadrito.field.what'), terms.what || none],
-    [t('cuadrito.field.amount'), terms.amount ? formatMoney(terms.amount) : none],
-    [t('cuadrito.field.deadline'), date],
-    [t('cuadrito.field.place'), terms.place ?? none],
-    [t('cuadrito.field.includes'), terms.includes.length > 0 ? terms.includes.join('. ') : none],
-    [t('cuadrito.field.excludes'), terms.excludes.length > 0 ? terms.excludes.join('. ') : none],
-  ];
+  const { terms } = draft;
+  const missing = [
+    terms.what.trim().length < 3 ? t('review.needWhat') : null,
+    terms.amount === null ? t('review.needAmount') : null,
+    terms.deadline === null ? t('review.needDate') : null,
+  ].filter((m): m is string => m !== null);
+  const date = terms.deadline ? api.conversation.dateInWords(terms.deadline, locale) : t('constancia.notDefined');
+  const listen = [
+    t('review.title'),
+    terms.what,
+    terms.amount ? t('constancia.summary.price', api.demo.moneyText(terms.amount)) : t('constancia.summary.priceMissing'),
+    terms.deadline ? t('constancia.summary.date', { date }) : t('constancia.summary.dateMissing'),
+    ...missing,
+    t('constancia.notice'),
+  ].join(' ');
 
-  const confirm = () => {
-    confirmCreator(agreement.id);
-    navigate(`/nuevo/${agreement.id}/invitar`);
+  const confirm = async () => {
+    const check = api.session.checkNickname(name);
+    if (!check.ok) {
+      setError(t(api.session.NICKNAME_MESSAGE[check.reason]));
+      return;
+    }
+    setBusy(true);
+    try {
+      const created = await api.demo.confirmDraft(draft, check.value);
+      api.demo.setPendingDraft(null);
+      navigate(`/nuevo/${created.id}/invitar`);
+    } catch {
+      setError(t('review.warning'));
+      setBusy(false);
+    }
   };
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 p-4">
-      <div className="flex items-center gap-3">
-        <Cuadrito size={64} />
-        <h1 className="text-2xl font-semibold text-ink">{t('review.title')}</h1>
-      </div>
-      <p className="text-base text-muted">{t('review.warning')}</p>
-
-      <dl className="flex flex-col gap-3">
-        {rows.map(([label, value]) => (
-          <div key={label} className="rounded-xl2 bg-white p-4 ring-1 ring-inset ring-black/5">
-            <dt className="text-base text-muted">{label}</dt>
-            <dd className="text-xl font-medium text-ink">{value}</dd>
+    <Screen
+      title={t('review.title')}
+      listenText={listen}
+      footer={
+        missing.length === 0 ? (
+          <>
+            <Action onClick={confirm} disabled={busy}>
+              {busy ? t('review.confirming') : `👆 ${t('review.confirm')}`}
+            </Action>
+            <p className="text-center text-lg font-semibold text-amber-800">{t('review.demoConfirm')}</p>
+          </>
+        ) : (
+          <Action onClick={() => navigate('/')}>{t('review.talkAgain')}</Action>
+        )
+      }
+    >
+      {draft.unverified ? <p className="rounded-xl2 bg-amber-50 p-3 text-lg">{t('constancia.unverified')}</p> : null}
+      <section className="flex flex-col gap-3 rounded-xl2 bg-white p-4 ring-1 ring-black/5">
+        <p className="text-xl font-semibold">{terms.what || t('constancia.notDefined')}</p>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-lg text-muted">{t('cuadrito.field.monto_total')}</span>
+          {terms.amount ? <MoneyBadge value={terms.amount} withWords size="lg" /> : <span className="text-lg">{t('constancia.notDefined')}</span>}
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-lg text-muted">{t('catalog.field.plazo')}</span>
+          <span className="text-lg font-semibold">{date}</span>
+        </div>
+        {terms.place ? (
+          <p className="text-lg">
+            <span className="text-muted">{t('catalog.field.lugar')}: </span>
+            {terms.place}
+          </p>
+        ) : null}
+        {terms.includes.length > 0 ? (
+          <div>
+            <p className="text-lg text-muted">{t('newRecord.includes')}</p>
+            <ul className="list-disc pl-6 text-lg">
+              {terms.includes.map((i) => (
+                <li key={i}>{i}</li>
+              ))}
+            </ul>
           </div>
-        ))}
-      </dl>
+        ) : null}
+        {terms.excludes.length > 0 ? (
+          <div>
+            <p className="text-lg text-muted">{t('newRecord.excludes')}</p>
+            <ul className="list-disc pl-6 text-lg">
+              {terms.excludes.map((i) => (
+                <li key={i}>{i}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </section>
 
-      {agreement.unverified ? (
-        <p role="note" className="rounded-xl2 bg-danger/10 p-3 text-base text-danger">
-          {t('constancia.unverified')}
-        </p>
+      {terms.amount ? (
+        <section className="rounded-xl2 bg-white p-4 ring-1 ring-black/5">
+          <h2 className="mb-2 text-xl font-semibold">{t('review.stages')}</h2>
+          <div className="flex items-center justify-between">
+            <span className="text-lg">{t('review.stageAll')}</span>
+            <MoneyBadge value={terms.amount} />
+          </div>
+        </section>
       ) : null}
 
-      <p className="text-base text-muted">{t('constancia.notice')}</p>
-      {seal ? (
-        <p className="text-base text-muted">
-          {t('constancia.seal.label')}: <span className="font-mono text-ink">{seal}</span>
+      {missing.map((m) => (
+        <p key={m} className="rounded-xl2 bg-danger/10 p-3 text-lg font-semibold text-danger">
+          {m}
         </p>
-      ) : null}
+      ))}
 
-      <div className="mt-auto flex flex-col gap-3">
-        <BigButton onClick={confirm} hint={t('demo.review.confirmHint')}>
-          {t('demo.review.confirm')}
-        </BigButton>
-        <BigButton variant="secondary" onClick={() => navigate('/nuevo')}>
-          {t('demo.review.redo')}
-        </BigButton>
-      </div>
-    </main>
+      {missing.length === 0 ? (
+        <label className="flex flex-col gap-2">
+          <span className="text-xl font-semibold">{t('review.counterpart')}</span>
+          <input
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              setError(null);
+            }}
+            className="min-h-tap rounded-xl2 border-2 border-black/20 px-4 text-2xl"
+          />
+          <span className="text-base text-muted">{t('review.counterpartHint')}</span>
+        </label>
+      ) : null}
+      {error ? <p className="text-lg font-semibold text-danger">{error}</p> : null}
+
+      <p className="rounded-xl2 bg-brand/5 p-3 text-lg">{t('constancia.notice')}</p>
+    </Screen>
   );
-}
-
-function safeDate(iso: string, locale: string): string {
-  const parsed = new Date(`${iso}T00:00:00`);
-  return Number.isNaN(parsed.getTime()) ? iso : parsed.toLocaleDateString(locale === 'en' ? 'en-US' : 'es-PE', { dateStyle: 'long' });
 }

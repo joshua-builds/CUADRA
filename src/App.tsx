@@ -28,6 +28,7 @@ export const router = createBrowserRouter([
   { path: '/nuevo', element: <NewRecord /> },
   { path: '/nuevo/:agreementId/consentimiento', element: <Consent /> },
   { path: '/nuevo/:agreementId/grabar', element: <Recording /> },
+  { path: '/nuevo/revisar', element: <Review /> },
   { path: '/nuevo/:agreementId/revisar', element: <Review /> },
   { path: '/nuevo/:agreementId/confirmar', element: <Confirm /> },
   { path: '/nuevo/:agreementId/invitar', element: <Invite /> },

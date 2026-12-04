@@ -1,35 +1,22 @@
-import { Link } from 'react-router-dom';
-import Cuadrito from '@/components/Cuadrito';
+/**
+ * What Cuadra is, what it is not, and what is real or simulated in this demo.
+ *
+ * Owner: [J]. Screens read and write exclusively through src/features/api.
+ */
+import { useNavigate } from 'react-router-dom';
+import Screen, { Action } from '@/components/Screen';
 import { useTranslation } from '@/i18n';
 
-/**
- * About screen.
- *
- * What Cuadra is and what it is not, in plain words, including the real limits of this
- * demonstration. Required by product-rules.md.
- *
- * Owner: [J].
- */
 export default function About() {
   const { t } = useTranslation();
-  const lines = ['demo.about.l1', 'demo.about.l2', 'demo.about.l3', 'demo.about.l4', 'demo.about.l5'] as const;
-
+  const navigate = useNavigate();
+  const text = [t('about.isNot'), t('constancia.notice'), t('about.real'), t('about.demoList')];
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 p-4">
-      <div className="flex items-center gap-3">
-        <Cuadrito size={64} />
-        <h1 className="text-2xl font-semibold text-ink">{t('about.title')}</h1>
-      </div>
-      <ul className="flex flex-col gap-3">
-        {lines.map((key) => (
-          <li key={key} className="rounded-xl2 bg-white p-4 text-lg text-ink ring-1 ring-inset ring-black/5">
-            {t(key)}
-          </li>
-        ))}
-      </ul>
-      <Link to="/" className="py-3 text-center text-lg font-medium text-brand underline">
-        {t('demo.about.back')}
-      </Link>
-    </main>
+    <Screen title={t('about.title')} listenText={text.join(' ')} demoBanner footer={<Action onClick={() => navigate('/')}>{t('common.back')}</Action>}>
+      <p className="text-xl">{t('about.isNot')}</p>
+      <p className="rounded-xl2 bg-brand/5 p-3 text-lg">{t('constancia.notice')}</p>
+      <h2 className="text-xl font-semibold">{t('about.real')}</h2>
+      <p className="text-lg">{t('about.demoList')}</p>
+    </Screen>
   );
 }
