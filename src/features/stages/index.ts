@@ -10,6 +10,8 @@ import type { Money, Stage, StageStatus } from '@/shared/types';
 import { canTransitionStage } from '@/shared/transitions';
 
 export { canTransitionStage };
+// Same re-export as origin/rogger/logica, so the catalog tests import it from here.
+export { MAX_STAGES, MIN_STAGES } from './validation';
 
 export interface StageInput {
   title: string;
