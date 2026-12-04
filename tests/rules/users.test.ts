@@ -141,6 +141,8 @@ describe('consents', () => {
     noticeVersion: 'v1',
     acceptedAt: serverTimestamp(),
     heard: true,
+    channel: 'audio',
+    locale: 'es',
     ...extra,
   });
   const path = `users/${CREATOR}/consents/c1`;
@@ -149,8 +151,27 @@ describe('consents', () => {
     await assertSucceeds(setDoc(doc(fsOf(env, CREATOR), path), consent()));
   });
 
-  it('refuses a consent where the notice was not heard to the end', async () => {
+  it('refuses a consent where the spoken notice was not heard to the end', async () => {
     await assertFails(setDoc(doc(fsOf(env, CREATOR), path), consent({ heard: false })));
+  });
+
+  it('accepts a notice read as text on a phone without a voice, recorded as not heard', async () => {
+    await assertSucceeds(setDoc(doc(fsOf(env, CREATOR), path), consent({ channel: 'text', heard: false })));
+  });
+
+  it('refuses a text notice that claims it was heard', async () => {
+    await assertFails(setDoc(doc(fsOf(env, CREATOR), path), consent({ channel: 'text', heard: true })));
+  });
+
+  it.each([
+    ['an unknown channel', { channel: 'video' }],
+    ['a missing channel', { channel: undefined }],
+    ['an unknown language', { locale: 'qu' }],
+    ['heard that is not a boolean', { heard: 'yes' }],
+  ])('refuses %s', async (_label, extra) => {
+    const data: Record<string, unknown> = consent(extra);
+    for (const k of Object.keys(data)) if (data[k] === undefined) delete data[k];
+    await assertFails(setDoc(doc(fsOf(env, CREATOR), path), data));
   });
 
   it('refuses a consent without the version of the notice', async () => {
@@ -171,13 +192,13 @@ describe('consents', () => {
   });
 
   it('cannot be rewritten or removed, so a later wording change cannot alter it', async () => {
-    await seed(env, [[path, { noticeVersion: 'v1', acceptedAt: PAST, heard: true }]]);
+    await seed(env, [[path, { noticeVersion: 'v1', acceptedAt: PAST, heard: true, channel: 'audio', locale: 'es' }]]);
     await assertFails(updateDoc(doc(fsOf(env, CREATOR), path), { noticeVersion: 'v2' }));
     await assertFails(deleteDoc(doc(fsOf(env, CREATOR), path)));
   });
 
   it('refuses another user reading it', async () => {
-    await seed(env, [[path, { noticeVersion: 'v1', acceptedAt: PAST, heard: true }]]);
+    await seed(env, [[path, { noticeVersion: 'v1', acceptedAt: PAST, heard: true, channel: 'audio', locale: 'es' }]]);
     await assertFails(getDoc(doc(fsOf(env, STRANGER), path)));
     await assertSucceeds(getDoc(doc(fsOf(env, CREATOR), path)));
   });

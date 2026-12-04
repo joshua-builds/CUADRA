@@ -167,7 +167,7 @@ export async function seed(
 /** The consent the creator gave before capturing anything. */
 export const consentEntry = [
   `users/${CREATOR}/consents/${CONSENT_ID}`,
-  { noticeVersion: 'v1', acceptedAt: PAST, heard: true },
+  { noticeVersion: 'v1', acceptedAt: PAST, heard: true, channel: 'audio', locale: 'es' },
 ] as const;
 
 /** The first three events of a normal agreement, so the chain has a head to point at. */

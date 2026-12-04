@@ -147,9 +147,11 @@ async function main(): Promise<void> {
     const db = ctx.firestore() as unknown as Firestore;
 
     await setDoc(doc(db, 'users', CREATOR, 'consents', 'demo-consent'), {
-      noticeVersion: 'v1',
+      noticeVersion: 'cuadrito-2026-12-a',
       acceptedAt: stamp(now - 3 * day),
       heard: true,
+      channel: 'audio',
+      locale: 'es',
     });
 
     for (const s of scenarios) {

@@ -267,7 +267,7 @@ describe('status transitions by the creator', () => {
 
   it('refuses a consent record that belongs to another user', async () => {
     await seed(env, [
-      [`users/${STRANGER}/consents/${CONSENT_ID}`, { noticeVersion: 'v1', acceptedAt: new Date(), heard: true }],
+      [`users/${STRANGER}/consents/${CONSENT_ID}`, { noticeVersion: 'v1', acceptedAt: new Date(), heard: true, channel: 'audio', locale: 'es' }],
       [AGREEMENT, agreementFixture()],
     ]);
     await assertFails(consentBatch());

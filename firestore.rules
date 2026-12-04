@@ -184,14 +184,18 @@ service cloud.firestore {
 
         allow create: if signedIn()
           && uid() == userId
-          && incoming().keys().hasOnly(['noticeVersion', 'acceptedAt', 'heard'])
-          && incoming().keys().hasAll(['noticeVersion', 'acceptedAt', 'heard'])
+          && incoming().keys().hasOnly(['noticeVersion', 'acceptedAt', 'heard', 'channel', 'locale'])
+          && incoming().keys().hasAll(['noticeVersion', 'acceptedAt', 'heard', 'channel', 'locale'])
           && incoming().noticeVersion is string
           && incoming().noticeVersion.size() >= 1
           && incoming().noticeVersion.size() <= 40
           && incoming().acceptedAt == request.time
-          // Consent counts only when the spoken notice played to the end.
-          && incoming().heard == true;
+          && incoming().heard is bool
+          && incoming().locale in ['es', 'en']
+          // A spoken notice counts only when it played to the end. On a phone without a
+          // voice the notice is read as large text, and the record says so.
+          && ((incoming().channel == 'audio' && incoming().heard == true)
+              || (incoming().channel == 'text' && incoming().heard == false));
 
         allow update, delete: if false;
       }
