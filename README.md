@@ -53,6 +53,11 @@ Screens reach data only through `src/features/api`. See `.kiro/steering/architec
 - `.kiro/specs/`: what to build, with requirements, design and tasks.
 - `docs/discovery/`: problem, users, legal notes, risks and open decisions (in Spanish).
 
+## Assumptions
+
+- **Proof level before anyone confirms.** `Participant.proofLevel` starts at `'confirmed'` with `confirmedAt: null`, because the type has no "none" level. `confirmedAt` is what says nobody has confirmed yet.
+- **`updateTerms` is stricter than the Firestore rules, on purpose.** Only the creator may edit terms (the rules allow any participant), and terms of a `cancelled` agreement cannot change (the rules freeze them from `signed` on, which leaves `cancelled` editable). The rules are still the real boundary.
+
 ## Known limitations
 
 - **Redaction leaks.** `src/features/record/redact.ts` removes 8-digit DNI numbers, 9-digit mobile phones (with optional `+51`) and the display names of the two parties. It does not catch numbers dictated in words ("nueve uno dos..."), names that are not the two display names, or landlines, carné, RUC and passport numbers. El audio crudo se envía a Gemini; redact solo protege el texto.
