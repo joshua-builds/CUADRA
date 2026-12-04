@@ -56,7 +56,7 @@ jobs:
           java-version: 17
 
       - name: Security rules tests against the emulator
-        run: npx firebase-tools emulators:exec --only firestore,storage "npx vitest run tests/rules"
+        run: npx firebase-tools emulators:exec --only firestore,storage "npx vitest run --config vitest.rules.config.ts"
 
   guardrails:
     name: Repository guardrails
