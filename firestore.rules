@@ -2,37 +2,49 @@ rules_version = '2';
 
 // Cuadra Firestore security rules.
 //
-// Owner: [A].
+// Owner: [A]. Spec: .kiro/specs/data-model-and-security/ (requirements, design,
+// design-invites). These rules ran against the emulator for the first time with the
+// tests in tests/rules/. Run them with `npm run test:rules` (needs Java 21 or later).
 //
-// STATUS: DRAFT. Written on a machine with no Java, so these rules and the tests in
-// tests/rules/ have never been executed. First task of
-// .kiro/specs/data-model-and-security: run them against the emulator and fix what fails.
-//
-// These rules are the real enforcement boundary. The client checks in
+// The rules are the real enforcement boundary. The client checks in
 // src/shared/transitions.ts only produce good error messages; a malicious client skips
 // them, so every invariant that matters is repeated here.
 //
 // Invariants:
-//   1. Only participants read an agreement.
-//   2. Status changes follow the transition table, with no shortcuts.
-//   3. Once signed, terms and contentHash are frozen.
-//   4. Events are append-only: no update, no delete, ever.
-//   5. certifiedAt is always the server clock, never a client value.
-//   6. Invites cannot be listed, and are readable only while unused and unexpired.
+//   1. Only participants read an agreement, its stages and its events.
+//   2. Status changes follow the transition table and only the right actor can make
+//      each move. Only the counterpart confirms or declines. Nobody confirms for the other.
+//   3. Once signed, terms and contentHash are frozen. Declined and cancelled are final.
+//   4. Events are append-only and hash-chained: an event is created in the same batch
+//      that moves chainHead to it, and it points at the previous chainHead.
+//   5. certifiedAt, and every confirmation time, is the server clock, never a client value.
+//   6. Invites are not enumerable. The document id is the SHA-256 of the token, so the
+//      database never holds a usable link. The token turns an anonymous visitor into the
+//      counterpart exactly once (design-invites.md, open decision D2 option B).
+//   7. Only the worker delivers a stage. Only the client approves and pays it. All
+//      payments are simulated.
+//   8. No biometric data, phone numbers or free-form extra fields are accepted anywhere.
 //
-// App Check: rules cannot see an App Check token (the request object has no such
-// property). Turn on App Check enforcement for Firestore and Storage in the Firebase
-// console instead. See docs/FIREBASE_SETUP.md.
+// Known limits, declared on purpose:
+//   - Rules cannot verify a WebAuthn signature. proofLevel 'signed' is a claim made by
+//     the client until a server-side step exists (open decision D2 option A).
+//   - Rules cannot sum a list, so the stages-add-up-to-the-total check is client-side
+//     (src/features/stages/validation.ts) and is not enforced here.
+//   - App Check is enforced in the Firebase console. Rules cannot see its token.
 //
-// A change here without a test in tests/rules/ is a review blocker.
-
+// A change here without a test in tests/rules/ is a review blocker. The table below is
+// compared with src/shared/transitions.ts in both directions by tests/unit/rules-parity.test.ts.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ---------- helpers ----------
+    // ---------- shared helpers ----------
 
     function signedIn() {
       return request.auth != null;
+    }
+
+    function uid() {
+      return request.auth.uid;
     }
 
     function incoming() {
@@ -43,16 +55,41 @@ service cloud.firestore {
       return resource.data;
     }
 
-    function isParticipant(doc) {
-      return signedIn() && request.auth.uid in doc.participantUids;
-    }
-
     function unchanged(field) {
       return incoming()[field] == existing()[field];
     }
 
-    // Mirrors AGREEMENT_TRANSITIONS in src/shared/transitions.ts.
-    // Keep both in step; tests/rules/transitions.test.ts compares them.
+    function isSha256(value) {
+      return value is string && value.matches('^[a-f0-9]{64}$');
+    }
+
+    function isParticipant(doc) {
+      return signedIn() && uid() in doc.participantUids;
+    }
+
+    function isCreator(doc) {
+      return signedIn() && uid() == doc.createdBy;
+    }
+
+    // A participant who did not create the agreement.
+    function isCounterpart(doc) {
+      return isParticipant(doc) && uid() != doc.createdBy;
+    }
+
+    // Role of a uid inside an agreement, or null.
+    function roleOf(doc, who) {
+      return doc.participants.provider.uid == who
+        ? 'provider'
+        : (doc.participants.client.uid == who ? 'client' : null);
+    }
+
+    function otherRole(role) {
+      return role == 'provider' ? 'client' : 'provider';
+    }
+
+    // ---------- the two state tables, mirrored from src/shared/transitions.ts ----------
+
+    // AGREEMENT_TRANSITIONS. One state per line: the parity test reads this block.
     function allowedNext(from) {
       return {
         'draft':     ['consented', 'cancelled'],
@@ -70,72 +107,92 @@ service cloud.firestore {
       }[from];
     }
 
-    function validTransition() {
-      return unchanged('status')
-        || incoming().status in allowedNext(existing().status);
+    // STAGE_TRANSITIONS.
+    function allowedNextStage(from) {
+      return {
+        'pending':     ['in_progress', 'disputed'],
+        'in_progress': ['delivered', 'disputed'],
+        'delivered':   ['paid', 'disputed'],
+        'paid':        ['disputed'],
+        'disputed':    ['in_progress', 'delivered', 'paid']
+      }[from];
     }
 
-    function termsFrozen() {
-      return existing().status in
+    // IMMUTABLE_TERMS_STATES.
+    function termsFrozen(status) {
+      return status in
         ['signed', 'invited', 'active', 'declined', 'expired', 'completed', 'disputed'];
     }
 
-    // The server clock is the only defensible timestamp. A device clock is
-    // recorded separately as declaredAt and trusted for nothing.
-    function certifiedByServer() {
-      return incoming().certifiedAt == request.time
-        || incoming().certifiedAt == existing().certifiedAt;
-    }
-
-    function hasShape() {
-      return incoming().keys().hasAll([
-          'status', 'terms', 'participants', 'participantUids',
-          'contentHash', 'declaredAt', 'createdBy', 'updatedAt'
-        ])
-        && incoming().status is string
-        && incoming().terms is map
-        && incoming().participantUids is list
-        && incoming().participantUids.size() <= 2
-        && incoming().contentHash is string
-        && incoming().contentHash.size() == 64
-        && incoming().terms.what is string
-        && incoming().terms.what.size() >= 3
-        && incoming().terms.what.size() <= 500;
+    // TERMINAL_AGREEMENT_STATES.
+    function isTerminal(status) {
+      return status in ['declined', 'cancelled'];
     }
 
     // ---------- users ----------
 
-    match /users/{uid} {
-      allow read: if signedIn() && request.auth.uid == uid;
-
-      // A user document is self-owned and must never contain biometric material.
-      // WebAuthn keeps the fingerprint on the device; only a public key and a
-      // credential id are ever stored, under /users/{uid}/credentials.
-      allow create, update: if signedIn()
-        && request.auth.uid == uid
-        && !incoming().keys().hasAny(['fingerprint', 'biometricTemplate', 'faceEmbedding'])
-        && incoming().uid == uid;
-
-      allow delete: if false; // Account deletion runs server-side so a
-                              // counterpart's evidence survives. See specs.
-
-      match /credentials/{credentialId} {
-        allow read: if signedIn() && request.auth.uid == uid;
-        allow create: if signedIn()
-          && request.auth.uid == uid
-          && incoming().publicKey is string
-          && !incoming().keys().hasAny(['privateKey']);
-        allow update, delete: if false; // Rotate by adding a new credential.
+    match /users/{userId} {
+      function validUser(d) {
+        return d.keys().hasOnly(['uid', 'displayName', 'district', 'createdAt'])
+          && d.keys().hasAll(['uid', 'displayName', 'createdAt'])
+          && d.uid == userId
+          && d.displayName is string
+          && d.displayName.size() >= 1
+          && d.displayName.size() <= 120
+          && (d.get('district', null) == null
+              || (d.district is string && d.district.size() <= 80));
       }
 
-      match /consents/{consentId} {
-        allow read: if signedIn() && request.auth.uid == uid;
-        // Append-only: the notice version a user accepted cannot be rewritten
-        // later by a change of wording.
+      allow read: if signedIn() && uid() == userId;
+
+      // Only a nickname and an optional district. Never a DNI, a phone or biometric data.
+      allow create: if signedIn()
+        && uid() == userId
+        && validUser(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if signedIn()
+        && uid() == userId
+        && validUser(incoming())
+        && unchanged('createdAt');
+
+      // Account deletion runs server-side so a counterpart's evidence survives.
+      allow delete: if false;
+
+      // WebAuthn keeps the fingerprint on the device. Only a public key and a
+      // credential id are stored here.
+      match /credentials/{credentialId} {
+        allow read: if signedIn() && uid() == userId;
+
         allow create: if signedIn()
-          && request.auth.uid == uid
+          && uid() == userId
+          && incoming().keys().hasOnly(['credentialId', 'publicKey', 'transports', 'createdAt'])
+          && incoming().keys().hasAll(['credentialId', 'publicKey', 'createdAt'])
+          && incoming().credentialId == credentialId
+          && incoming().publicKey is string
+          && incoming().publicKey.size() > 0
+          && incoming().publicKey.size() <= 2048
+          && incoming().createdAt == request.time;
+
+        // Rotate by adding a new credential.
+        allow update, delete: if false;
+      }
+
+      // The notice version a user accepted cannot be rewritten by a later change of wording.
+      match /consents/{consentId} {
+        allow read: if signedIn() && uid() == userId;
+
+        allow create: if signedIn()
+          && uid() == userId
+          && incoming().keys().hasOnly(['noticeVersion', 'acceptedAt', 'heard'])
+          && incoming().keys().hasAll(['noticeVersion', 'acceptedAt', 'heard'])
           && incoming().noticeVersion is string
-          && incoming().acceptedAt == request.time;
+          && incoming().noticeVersion.size() >= 1
+          && incoming().noticeVersion.size() <= 40
+          && incoming().acceptedAt == request.time
+          // Consent counts only when the spoken notice played to the end.
+          && incoming().heard == true;
+
         allow update, delete: if false;
       }
     }
@@ -143,86 +200,537 @@ service cloud.firestore {
     // ---------- agreements ----------
 
     match /agreements/{agreementId} {
-      allow read: if isParticipant(existing());
+
+      function agreementPath() {
+        return /databases/$(database)/documents/agreements/$(agreementId);
+      }
+
+      function eventPath(eventId) {
+        return /databases/$(database)/documents/agreements/$(agreementId)/events/$(eventId);
+      }
+
+      function invitePath(tokenHash) {
+        return /databases/$(database)/documents/invites/$(tokenHash);
+      }
+
+      function agreementKeys() {
+        return [
+          'status', 'terms', 'participants', 'participantUids', 'contentHash',
+          'chainHead', 'declaredAt', 'certifiedAt', 'createdBy', 'updatedAt',
+          'consentId', 'inviteHash'
+        ];
+      }
+
+      function validTerms(t) {
+        return t is map
+          && t.keys().hasOnly(['what', 'amount', 'deadline', 'includes', 'excludes', 'place'])
+          && t.keys().hasAll(['what', 'amount', 'deadline', 'includes', 'excludes', 'place'])
+          && t.what is string
+          && t.what.size() >= 3
+          && t.what.size() <= 500
+          && (t.amount == null
+              || (t.amount is map
+                  && t.amount.keys().hasOnly(['minorUnits', 'currency'])
+                  && t.amount.keys().hasAll(['minorUnits', 'currency'])
+                  && t.amount.minorUnits is int
+                  && t.amount.minorUnits >= 0
+                  && t.amount.minorUnits <= 10000000000
+                  && t.amount.currency in ['PEN', 'USD']))
+          && (t.deadline == null
+              || (t.deadline is string && t.deadline.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+          && t.includes is list
+          && t.includes.size() <= 20
+          && t.excludes is list
+          && t.excludes.size() <= 20
+          && (t.place == null || (t.place is string && t.place.size() <= 200));
+      }
+
+      function validParticipant(p, role) {
+        return p is map
+          && p.keys().hasOnly(['uid', 'role', 'displayName', 'phoneHash', 'proofLevel', 'confirmedAt'])
+          && p.keys().hasAll(['uid', 'role', 'displayName', 'phoneHash', 'proofLevel', 'confirmedAt'])
+          && p.role == role
+          && (p.uid == null || (p.uid is string && p.uid.size() > 0))
+          && p.displayName is string
+          && p.displayName.size() >= 1
+          && p.displayName.size() <= 120
+          // A phone number is never stored. If a feature ever needs one it is an HMAC.
+          && (p.phoneHash == null || isSha256(p.phoneHash))
+          && p.proofLevel in ['confirmed', 'signed', 'reinforced', 'verified']
+          && (p.confirmedAt == null || p.confirmedAt is timestamp);
+      }
+
+      // participantUids mirrors the non-null participant uids, and the creator is one of them.
+      function uidsConsistent(d) {
+        return d.createdBy in [d.participants.provider.uid, d.participants.client.uid]
+          && ((d.participants.provider.uid != null && d.participants.client.uid != null)
+              ? (d.participantUids.size() == 2
+                 && d.participants.provider.uid != d.participants.client.uid
+                 && d.participantUids.hasAll(
+                      [d.participants.provider.uid, d.participants.client.uid]))
+              : (d.participantUids.size() == 1 && d.participantUids[0] == d.createdBy));
+      }
+
+      // The whole shape. A field that is not listed cannot be written, which is also what
+      // keeps fingerprint, biometricTemplate, faceEmbedding and similar out.
+      function validShape(d) {
+        return d.keys().hasOnly(agreementKeys())
+          && d.keys().hasAll(agreementKeys())
+          && d.status in
+               ['draft', 'consented', 'recorded', 'in_review', 'signed', 'invited',
+                'active', 'declined', 'expired', 'completed', 'disputed', 'cancelled']
+          && validTerms(d.terms)
+          && d.participants is map
+          && d.participants.keys().hasOnly(['provider', 'client'])
+          && d.participants.keys().hasAll(['provider', 'client'])
+          && validParticipant(d.participants.provider, 'provider')
+          && validParticipant(d.participants.client, 'client')
+          && d.participantUids is list
+          && d.createdBy is string
+          && uidsConsistent(d)
+          && isSha256(d.contentHash)
+          && (d.chainHead == null || isSha256(d.chainHead))
+          && (d.inviteHash == null || isSha256(d.inviteHash))
+          && (d.consentId == null
+              || (d.consentId is string && d.consentId.size() > 0 && d.consentId.size() <= 128))
+          && d.declaredAt is int
+          && d.updatedAt is int
+          && d.certifiedAt is timestamp;
+      }
+
+      // Updates re-validate only what changed. The stored document already passed validShape,
+      // and rules are limited to 1000 expression evaluations per request.
+      function validUpdateShape() {
+        return incoming().keys().hasOnly(agreementKeys())
+          && incoming().keys().hasAll(agreementKeys())
+          && incoming().status in
+               ['draft', 'consented', 'recorded', 'in_review', 'signed', 'invited',
+                'active', 'declined', 'expired', 'completed', 'disputed', 'cancelled']
+          && incoming().participants.keys().hasOnly(['provider', 'client'])
+          && (unchanged('terms') || validTerms(incoming().terms))
+          && (entryUnchanged('provider')
+              || validParticipant(incoming().participants.provider, 'provider'))
+          && (entryUnchanged('client')
+              || validParticipant(incoming().participants.client, 'client'))
+          && (unchanged('contentHash') || isSha256(incoming().contentHash))
+          && incoming().updatedAt is int;
+      }
+
+      function entryUnchanged(role) {
+        return incoming().participants[role] == existing().participants[role];
+      }
+
+      function entryOnly(role, keys) {
+        return incoming().participants[role]
+          .diff(existing().participants[role]).affectedKeys().hasOnly(keys);
+      }
+
+      function bothEntriesUnchanged() {
+        return entryUnchanged('provider') && entryUnchanged('client');
+      }
+
+      // ----- event chain -----
+      // chainHead may move only to an event created in the same batch whose prevHash is
+      // the old chainHead. An event with no matching chainHead move is refused by the
+      // events rule, so neither side can be forged alone.
+
+      function chainOk() {
+        let head = incoming().chainHead;
+        return head == existing().chainHead
+          || (head is string
+              && existsAfter(eventPath(head))
+              && getAfter(eventPath(head)).data.prevHash == existing().chainHead);
+      }
+
+      function chainAdvances(kind) {
+        let head = incoming().chainHead;
+        return head is string
+          && head != existing().chainHead
+          && existsAfter(eventPath(head))
+          && getAfter(eventPath(head)).data.prevHash == existing().chainHead
+          && getAfter(eventPath(head)).data.kind == kind;
+      }
+
+      // ----- who may make which status move -----
+
+      // Only the counterpart confirms or declines. The creator cannot do it for them.
+      function counterpartOnly(from, to) {
+        return from == 'invited' && to in ['active', 'declined'];
+      }
+
+      // Either party once the agreement is live.
+      function eitherParty(from, to) {
+        return from in ['active', 'disputed', 'completed'] && to != 'cancelled';
+      }
+
+      function moveActorOk() {
+        return counterpartOnly(existing().status, incoming().status)
+          ? isCounterpart(existing())
+          : (eitherParty(existing().status, incoming().status)
+              ? isParticipant(existing())
+              : isCreator(existing()));
+      }
+
+      // ----- per transition field rules -----
+
+      function consentOk() {
+        return incoming().consentId is string
+          && exists(/databases/$(database)/documents/users/$(uid())/consents/$(incoming().consentId))
+          && unchanged('inviteHash')
+          && bothEntriesUnchanged()
+          && chainAdvances('consent_given');
+      }
+
+      function signOk() {
+        let me = roleOf(existing(), uid());
+        return entryOnly(me, ['confirmedAt', 'proofLevel'])
+          && incoming().participants[me].confirmedAt == request.time
+          && incoming().participants[me].proofLevel == 'signed'
+          && entryUnchanged(otherRole(me))
+          && incoming().terms.amount != null
+          && incoming().terms.deadline != null
+          && unchanged('consentId')
+          && unchanged('inviteHash')
+          && chainAdvances('signed');
+      }
+
+      // signed -> invited or expired -> invited. The invite document is created in the
+      // same batch and its id is the new inviteHash.
+      function inviteOk() {
+        return incoming().inviteHash is string
+          && incoming().inviteHash != existing().inviteHash
+          && !exists(invitePath(incoming().inviteHash))
+          && existsAfter(invitePath(incoming().inviteHash))
+          && getAfter(invitePath(incoming().inviteHash)).data.agreementId == agreementId
+          && unchanged('consentId')
+          && bothEntriesUnchanged()
+          && chainAdvances('invite_sent');
+      }
+
+      function confirmOk() {
+        let me = roleOf(existing(), uid());
+        return entryOnly(me, ['confirmedAt', 'proofLevel'])
+          && incoming().participants[me].confirmedAt == request.time
+          && incoming().participants[me].proofLevel in ['confirmed', 'signed']
+          && entryUnchanged(otherRole(me))
+          // The invite window also bounds the confirmation.
+          && get(invitePath(existing().inviteHash)).data.expiresAt > request.time
+          && unchanged('terms')
+          && unchanged('consentId')
+          && unchanged('inviteHash')
+          && chainAdvances('counterpart_confirmed');
+      }
+
+      // A refusal is recorded as evidence. It sets no confirmation.
+      function declineOk() {
+        return bothEntriesUnchanged()
+          && unchanged('terms')
+          && unchanged('consentId')
+          && unchanged('inviteHash')
+          && chainAdvances('counterpart_declined');
+      }
+
+      function expireOk() {
+        return get(invitePath(existing().inviteHash)).data.expiresAt <= request.time
+          && bothEntriesUnchanged()
+          && unchanged('consentId')
+          && unchanged('inviteHash')
+          && chainOk();
+      }
+
+      function otherMoveOk() {
+        return bothEntriesUnchanged()
+          && unchanged('consentId')
+          && unchanged('inviteHash')
+          && chainOk();
+      }
+
+      function transitionFieldsOk() {
+        return incoming().status == 'consented'
+          ? consentOk()
+          : (incoming().status == 'signed'
+              ? signOk()
+              : (incoming().status == 'invited'
+                  ? inviteOk()
+                  : ((existing().status == 'invited' && incoming().status == 'active')
+                      ? confirmOk()
+                      : ((existing().status == 'invited' && incoming().status == 'declined')
+                          ? declineOk()
+                          : ((existing().status == 'invited' && incoming().status == 'expired')
+                              ? expireOk()
+                              : otherMoveOk())))));
+      }
+
+      function transitionOk() {
+        return incoming().status in allowedNext(existing().status)
+          && moveActorOk()
+          && transitionFieldsOk();
+      }
+
+      // Same status: only the creator edits terms, and only before they are frozen.
+      function sameStatusEditOk() {
+        return bothEntriesUnchanged()
+          && unchanged('consentId')
+          && unchanged('inviteHash')
+          && ((unchanged('terms') && unchanged('contentHash')) || isCreator(existing()))
+          && chainOk();
+      }
+
+      function partyUpdateOk() {
+        return isParticipant(existing())
+          && unchanged('participantUids')
+          && entryOnly('provider', ['confirmedAt', 'proofLevel'])
+          && entryOnly('client', ['confirmedAt', 'proofLevel'])
+          && (!termsFrozen(existing().status)
+              || (unchanged('terms') && unchanged('contentHash')))
+          && (unchanged('status') ? sameStatusEditOk() : transitionOk());
+      }
+
+      // ----- the join: a link turns an anonymous visitor into the counterpart -----
+      // The visitor cannot read the agreement before joining, so the write is a set of
+      // dot-path field updates and arrayUnion. The invite is consumed in the same batch.
+      function joinOk() {
+        let inv = get(invitePath(existing().inviteHash)).data;
+        let after = getAfter(invitePath(existing().inviteHash)).data;
+        let role = inv.role;
+        return signedIn()
+          && !isParticipant(existing())
+          && existing().status == 'invited'
+          && existing().participantUids.size() == 1
+          && inv.agreementId == agreementId
+          && inv.usedAt == null
+          && inv.expiresAt > request.time
+          && existing().participants[role].uid == null
+          && after.usedBy == uid()
+          && after.usedAt == request.time
+          && incoming().diff(existing()).affectedKeys()
+               .hasOnly(['participantUids', 'participants', 'updatedAt'])
+          && incoming().participantUids == existing().participantUids.concat([uid()])
+          && incoming().participants[role].uid == uid()
+          && incoming().participants[role].diff(existing().participants[role])
+               .affectedKeys().hasOnly(['uid', 'displayName'])
+          && entryUnchanged(otherRole(role));
+      }
+
+      allow read: if signedIn() && isParticipant(existing());
 
       allow create: if signedIn()
-        && hasShape()
+        && validShape(incoming())
         && incoming().status == 'draft'
-        && incoming().createdBy == request.auth.uid
-        && request.auth.uid in incoming().participantUids
-        && incoming().certifiedAt == request.time
-        && incoming().chainHead == null;
+        && incoming().createdBy == uid()
+        && incoming().participantUids == [uid()]
+        && incoming().participants[roleOf(incoming(), uid())].proofLevel == 'confirmed'
+        && incoming().participants[roleOf(incoming(), uid())].confirmedAt == null
+        && incoming().participants[otherRole(roleOf(incoming(), uid()))].uid == null
+        && incoming().participants[otherRole(roleOf(incoming(), uid()))].proofLevel == 'confirmed'
+        && incoming().participants[otherRole(roleOf(incoming(), uid()))].confirmedAt == null
+        && incoming().chainHead == null
+        && incoming().inviteHash == null
+        && incoming().consentId == null
+        && incoming().certifiedAt == request.time;
 
       allow update: if signedIn()
-        && isParticipant(existing())
-        && hasShape()
-        && validTransition()
-        && certifiedByServer()
+        && validUpdateShape()
         && unchanged('createdBy')
         && unchanged('declaredAt')
-        // Once signed, the content is the evidence. It cannot move.
-        && (!termsFrozen() || (unchanged('terms') && unchanged('contentHash')));
+        && unchanged('certifiedAt')
+        && !isTerminal(existing().status)
+        && (partyUpdateOk() || joinOk());
 
-      allow delete: if false; // Agreements are cancelled, never removed.
+      // Agreements are cancelled, never removed.
+      allow delete: if false;
 
       // ---------- stages ----------
+      // Only the worker (provider) delivers. Only the client approves and pays. Either
+      // party can raise a dispute. Every payment is simulated.
 
       match /stages/{stageId} {
-        allow read: if isParticipant(get(/databases/$(database)/documents/agreements/$(agreementId)).data);
+        function parent() {
+          return get(/databases/$(database)/documents/agreements/$(agreementId)).data;
+        }
 
-        // TODO(stages spec R2): restrict by role. Today any participant can move any stage.
-        allow create, update: if signedIn()
-          && isParticipant(get(/databases/$(database)/documents/agreements/$(agreementId)).data)
-          && incoming().amount.minorUnits is int
-          && incoming().amount.minorUnits >= 0
-          // Simulated payments only. A reference that does not announce itself as
-          // a simulation could be mistaken for a real transaction.
-          && (incoming().simulatedPaymentRef == null
-              || incoming().simulatedPaymentRef.matches('^SIM-.*'));
+        function stageShape(d) {
+          return d.keys().hasOnly(
+                ['agreementId', 'order', 'title', 'amount', 'status', 'dueDate', 'simulatedPaymentRef'])
+            && d.keys().hasAll(
+                ['agreementId', 'order', 'title', 'amount', 'status', 'dueDate', 'simulatedPaymentRef'])
+            && d.agreementId == agreementId
+            && d.order is int
+            && d.order >= 0
+            && d.order <= 50
+            && d.title is string
+            && d.title.size() >= 1
+            && d.title.size() <= 200
+            && d.amount is map
+            && d.amount.keys().hasOnly(['minorUnits', 'currency'])
+            && d.amount.minorUnits is int
+            && d.amount.minorUnits > 0
+            && d.amount.currency in ['PEN', 'USD']
+            && d.status in ['pending', 'in_progress', 'delivered', 'paid', 'disputed']
+            && (d.dueDate == null
+                || (d.dueDate is string && d.dueDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+            // Simulated payments only. A reference that does not announce itself as a
+            // simulation could be mistaken for a real transaction.
+            && (d.simulatedPaymentRef == null
+                || (d.simulatedPaymentRef is string
+                    && d.simulatedPaymentRef.matches('^SIM-.+')
+                    && d.simulatedPaymentRef.size() <= 120));
+        }
+
+        // A dispute can be raised by either party. A delivery is the worker's. An
+        // approval, with its simulated payment, is the client's.
+        function stageActorOk() {
+          return incoming().status == 'disputed'
+            ? isParticipant(parent())
+            : (incoming().status == 'paid'
+                ? roleOf(parent(), uid()) == 'client'
+                : roleOf(parent(), uid()) == 'provider');
+        }
+
+        function paymentRefOk() {
+          return incoming().status == 'paid'
+            ? (incoming().simulatedPaymentRef is string)
+            : unchanged('simulatedPaymentRef');
+        }
+
+        allow read: if signedIn() && isParticipant(parent());
+
+        // The plan is part of the terms, so only the creator writes it, and only before
+        // signing. Stages start pending and unpaid.
+        allow create: if signedIn()
+          && isCreator(parent())
+          && parent().status in ['draft', 'consented', 'recorded', 'in_review']
+          && stageShape(incoming())
+          && incoming().status == 'pending'
+          && incoming().simulatedPaymentRef == null;
+
+        allow update: if signedIn()
+          && isParticipant(parent())
+          && parent().status in ['active', 'disputed']
+          && stageShape(incoming())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'simulatedPaymentRef'])
+          && incoming().status != existing().status
+          && incoming().status in allowedNextStage(existing().status)
+          && stageActorOk()
+          && paymentRefOk();
 
         allow delete: if false;
       }
 
       // ---------- events ----------
+      // Append-only, with no exception for anyone. The document id is the event hash,
+      // so an event cannot be created twice, and the agreement's chainHead must move to
+      // it in the same batch.
 
       match /events/{eventId} {
-        allow read: if isParticipant(get(/databases/$(database)/documents/agreements/$(agreementId)).data);
+        function parent() {
+          return get(/databases/$(database)/documents/agreements/$(agreementId)).data;
+        }
 
-        // Append-only, with no exception for anyone.
+        function eventShape(d) {
+          return d.keys().hasOnly(
+                ['agreementId', 'seq', 'kind', 'summary', 'actorUid', 'declaredAt',
+                 'certifiedAt', 'prevHash', 'hash'])
+            && d.keys().hasAll(
+                ['agreementId', 'seq', 'kind', 'summary', 'actorUid', 'declaredAt',
+                 'certifiedAt', 'prevHash', 'hash'])
+            && d.agreementId == agreementId
+            && d.kind in
+                 ['created', 'consent_given', 'recording_added', 'terms_corrected', 'signed',
+                  'invite_sent', 'counterpart_confirmed', 'counterpart_declined',
+                  'stage_delivered', 'stage_paid', 'disputed', 'note_added']
+            && d.summary is string
+            && d.summary.size() >= 1
+            && d.summary.size() <= 280
+            && d.declaredAt is int
+            && d.seq is int
+            && d.seq >= 1
+            && isSha256(d.hash)
+            && (d.prevHash == null || isSha256(d.prevHash));
+        }
+
+        function seqFollows(d) {
+          return d.prevHash == null
+            ? d.seq == 1
+            : d.seq == get(eventPath(d.prevHash)).data.seq + 1;
+        }
+
+        allow read: if signedIn() && isParticipant(parent());
+
         allow create: if signedIn()
-          && isParticipant(get(/databases/$(database)/documents/agreements/$(agreementId)).data)
+          && isParticipant(parent())
+          && eventShape(incoming())
+          && eventId == incoming().hash
+          && incoming().actorUid == uid()
           && incoming().certifiedAt == request.time
-          && incoming().hash is string
-          && incoming().hash.size() == 64
-          && incoming().seq is int
-          && incoming().seq >= 0;
+          && incoming().prevHash == parent().chainHead
+          && seqFollows(incoming())
+          && getAfter(agreementPath()).data.chainHead == eventId;
 
         allow update, delete: if false;
       }
     }
 
     // ---------- invites ----------
+    // The document id is the SHA-256 of the token that travels in the link. The database
+    // never stores a usable link. Read is by exact id only. A link turns an anonymous
+    // visitor into the counterpart once: the invite is consumed in the same batch that
+    // adds the visitor to the agreement (design-invites.md).
 
-    // Read is open by token: the counterpart has no account, and the token is the
-    // credential. It carries at least 128 bits of entropy, is single use and expires.
-    // Confirmation itself needs a server-side step (open decision D2), which is why no
-    // client write is permitted here other than creating the invite.
-    match /invites/{token} {
-      allow get: if existing().usedAt == null
-        && existing().expiresAt > request.time;
+    match /invites/{tokenHash} {
+      function agreementOf(id) {
+        return get(/databases/$(database)/documents/agreements/$(id)).data;
+      }
 
-      allow list: if false; // Tokens must never be enumerable.
+      function agreementAfter(id) {
+        return getAfter(/databases/$(database)/documents/agreements/$(id)).data;
+      }
 
+      // A visitor can load an invite that is still usable, and one they already used.
+      allow get: if signedIn()
+        && ((existing().usedAt == null && existing().expiresAt > request.time)
+            || existing().usedBy == uid());
+
+      // Tokens must never be enumerable.
+      allow list: if false;
+
+      // Created by the agreement's creator, in the batch that moves it to 'invited'.
       allow create: if signedIn()
-        && isParticipant(get(/databases/$(database)/documents/agreements/$(incoming().agreementId)).data)
+        && isSha256(tokenHash)
+        && incoming().keys().hasOnly(
+             ['agreementId', 'role', 'expiresAt', 'usedAt', 'usedBy', 'createdBy', 'createdAt'])
+        && incoming().keys().hasAll(
+             ['agreementId', 'role', 'expiresAt', 'usedAt', 'usedBy', 'createdBy', 'createdAt'])
+        && incoming().agreementId is string
+        && isCreator(agreementOf(incoming().agreementId))
+        && agreementOf(incoming().agreementId).status in ['signed', 'expired']
+        && incoming().role == otherRole(roleOf(agreementOf(incoming().agreementId), uid()))
+        && incoming().createdBy == uid()
+        && incoming().createdAt == request.time
         && incoming().usedAt == null
-        && incoming().expiresAt > request.time;
+        && incoming().usedBy == null
+        && incoming().expiresAt is timestamp
+        && incoming().expiresAt > request.time
+        && incoming().expiresAt <= request.time + duration.value(72, 'h')
+        && agreementAfter(incoming().agreementId).inviteHash == tokenHash
+        && agreementAfter(incoming().agreementId).status == 'invited';
 
-      allow update, delete: if false;
+      // Consuming the invite. Only usedAt and usedBy change, once, before it expires,
+      // by someone other than the creator, and only together with the join.
+      allow update: if signedIn()
+        && existing().usedAt == null
+        && existing().expiresAt > request.time
+        && uid() != existing().createdBy
+        && incoming().diff(existing()).affectedKeys().hasOnly(['usedAt', 'usedBy'])
+        && incoming().usedAt == request.time
+        && incoming().usedBy == uid()
+        && agreementOf(existing().agreementId).inviteHash == tokenHash
+        && agreementAfter(existing().agreementId).participantUids.hasAll([uid()]);
+
+      allow delete: if false;
     }
 
     // ---------- default deny ----------
-
     match /{document=**} {
       allow read, write: if false;
     }

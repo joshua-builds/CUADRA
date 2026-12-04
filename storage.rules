@@ -2,52 +2,72 @@ rules_version = '2';
 
 // Cuadra Storage security rules.
 //
-// Owner: [A]. STATUS: DRAFT, never executed (see the firestore.rules header).
+// Owner: [A]. Spec: .kiro/specs/data-model-and-security/. Tested against the emulator by
+// tests/rules/storage.test.ts.
 //
 // Media is evidence: participants only, never replaced or removed, with hard size
 // ceilings because the user pays for every megabyte on a prepaid plan.
 //
-// Participation is read from Firestore through cross-service rules. The first deploy
-// asks to grant the Firebase Rules service agent access to Firestore; accept it.
+// Nothing is captured before consent: an upload is accepted only while the agreement is
+// in a state that comes after the creator accepted the data notice (consented, recorded
+// or in_review). Only the creator uploads.
+//
+// Participation and status are read from Firestore through cross-service rules. The first
+// deploy asks to grant the Firebase Rules service agent access to Firestore; accept it.
 //
 // App Check is enforced in the Firebase console, not in rules.
-// See docs/FIREBASE_SETUP.md.
-
 service firebase.storage {
   match /b/{bucket}/o {
-
     function signedIn() {
       return request.auth != null;
     }
 
+    function agreement(agreementId) {
+      return firestore.get(/databases/(default)/documents/agreements/$(agreementId)).data;
+    }
+
     function isParticipant(agreementId) {
+      return signedIn() && request.auth.uid in agreement(agreementId).participantUids;
+    }
+
+    // Only the creator captures, and only after the consent step.
+    function mayCapture(agreementId) {
       return signedIn()
-        && request.auth.uid in
-          firestore.get(/databases/(default)/documents/agreements/$(agreementId)).data.participantUids;
+        && request.auth.uid == agreement(agreementId).createdBy
+        && agreement(agreementId).status in ['consented', 'recorded', 'in_review'];
     }
 
     function withinBudget(maxBytes) {
-      return request.resource.size <= maxBytes;
+      return request.resource.size > 0 && request.resource.size <= maxBytes;
     }
 
     // Voice note. 2 MB covers the 120-second ceiling set in src/features/recording at a
     // bitrate that stays intelligible.
     match /agreements/{agreementId}/audio/{fileName} {
       allow read: if isParticipant(agreementId);
-      allow create: if isParticipant(agreementId)
+
+      // resource == null: the object must not exist yet, so a second upload to the same path
+      // is refused even if a client labels it as a create.
+      allow create: if resource == null
+        && mayCapture(agreementId)
         && withinBudget(2 * 1024 * 1024)
         // MediaRecorder reports types such as audio/webm;codecs=opus, so allow parameters.
         && request.resource.contentType.matches('audio/(webm|mp4|mpeg|ogg)(;.*)?');
+
       // Evidence is never replaced or removed.
       allow update, delete: if false;
     }
 
-    // Up to three photos, compressed on the device before upload.
+    // Up to three photos, compressed on the device before upload. The voice flow does not
+    // use the camera; this path stays for the manual flow.
     match /agreements/{agreementId}/photos/{fileName} {
       allow read: if isParticipant(agreementId);
-      allow create: if isParticipant(agreementId)
+
+      allow create: if resource == null
+        && mayCapture(agreementId)
         && withinBudget(600 * 1024)
         && request.resource.contentType.matches('image/(jpeg|webp)');
+
       allow update, delete: if false;
     }
 
