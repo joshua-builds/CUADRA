@@ -3,7 +3,7 @@
  *
  * The model turns dictated speech into draft structured terms. It never decides
  * anything: the user corrects the draft on the Review screen and only then can
- * confirm. Two hard rules, both enforced in .kiro/specs/ai-record/:
+ * confirm. Two hard rules, both enforced in .kiro/specs/motor-preguntas/:
  *
  *   1. A model output is a suggestion with a confidence, never a committed value.
  *   2. No personal identifier is sent to the model. The transcript is stripped of
@@ -33,9 +33,9 @@ export interface StructureOptions {
 export const REVIEW_THRESHOLD = 0.7;
 
 export function redactTranscript(_raw: string): string {
-  throw new Error('Not implemented: see .kiro/specs/ai-record/tasks.md');
+  throw new Error('Not implemented: see .kiro/specs/motor-preguntas/tasks.md');
 }
 
 export async function structureTerms(_options: StructureOptions): Promise<SuggestedTerms> {
-  throw new Error('Not implemented: see .kiro/specs/ai-record/tasks.md');
+  throw new Error('Not implemented: see .kiro/specs/motor-preguntas/tasks.md');
 }

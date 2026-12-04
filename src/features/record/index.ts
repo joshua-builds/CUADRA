@@ -5,7 +5,7 @@
  * confidence threshold is shown as an empty field rather than a guess, because a
  * confidently wrong amount is worse than a blank one.
  *
- * See .kiro/specs/ai-record/.
+ * See .kiro/specs/motor-preguntas/.
  */
 import type { DraftTerms } from '@/shared/types';
 import { REVIEW_THRESHOLD, type SuggestedTerms } from '@/lib/ai';
@@ -22,7 +22,7 @@ export interface DictationResult {
 }
 
 export async function transcribe(_audio: Blob): Promise<string> {
-  throw new Error('Not implemented: .kiro/specs/ai-record/tasks.md');
+  throw new Error('Not implemented: .kiro/specs/motor-preguntas/tasks.md');
 }
 
 /**
@@ -35,7 +35,7 @@ export function redact(transcript: string, options: RedactOptions = {}): string 
 }
 
 export async function suggestTerms(_transcript: string): Promise<SuggestedTerms> {
-  throw new Error('Not implemented: .kiro/specs/ai-record/tasks.md');
+  throw new Error('Not implemented: .kiro/specs/motor-preguntas/tasks.md');
 }
 
 /** Keeps only suggestions at or above the threshold. The rest stay blank. */

@@ -22,14 +22,14 @@ export interface ConsentRecord {
 export const CURRENT_NOTICE_VERSION = '2025-01-a';
 
 export async function give(_record: Omit<ConsentRecord, 'acceptedAt'>): Promise<ConsentRecord> {
-  throw new Error('Not implemented: .kiro/specs/consent-and-recording/tasks.md');
+  throw new Error('Not implemented: .kiro/specs/cuadrito-voz/tasks.md');
 }
 
 export async function hasValidConsent(_uid: string): Promise<boolean> {
-  throw new Error('Not implemented: .kiro/specs/consent-and-recording/tasks.md');
+  throw new Error('Not implemented: .kiro/specs/cuadrito-voz/tasks.md');
 }
 
 /** Withdrawal stops future processing. It does not erase a counterpart's evidence. */
 export async function withdraw(_uid: string): Promise<void> {
-  throw new Error('Not implemented: .kiro/specs/consent-and-recording/tasks.md');
+  throw new Error('Not implemented: .kiro/specs/cuadrito-voz/tasks.md');
 }

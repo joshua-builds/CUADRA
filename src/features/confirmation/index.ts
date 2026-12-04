@@ -11,8 +11,7 @@
  * the record says so. That trade is deliberate: a confirmed agreement with a
  * weaker proof beats a perfect one nobody ever confirmed.
  *
- * See .kiro/specs/fingerprint-confirmation/ and
- * .kiro/specs/counterpart-confirmation/.
+ * See .kiro/specs/constancia-y-huella/.
  */
 import type { Invite, ProofLevel } from '@/shared/types';
 import { hasPlatformAuthenticator, isWebAuthnSupported } from '@/lib/webauthnConfig';
@@ -28,30 +27,30 @@ export interface SignatureResult {
 }
 
 export async function registerPasskey(_uid: string, _displayName: string): Promise<string> {
-  throw new Error('Not implemented: .kiro/specs/fingerprint-confirmation/tasks.md');
+  throw new Error('Not implemented: .kiro/specs/constancia-y-huella/tasks.md');
 }
 
 export async function signAgreement(
   _agreementId: string,
   _contentHash: string,
 ): Promise<SignatureResult> {
-  throw new Error('Not implemented: .kiro/specs/fingerprint-confirmation/tasks.md');
+  throw new Error('Not implemented: .kiro/specs/constancia-y-huella/tasks.md');
 }
 
 /** Builds the single-use WhatsApp link. Token carries at least 128 bits of entropy. */
 export async function createInvite(_agreementId: string): Promise<Invite> {
-  throw new Error('Not implemented: .kiro/specs/counterpart-confirmation/tasks.md');
+  throw new Error('Not implemented: .kiro/specs/constancia-y-huella/tasks.md');
 }
 
 export async function loadInvite(_token: string): Promise<Invite | null> {
-  throw new Error('Not implemented: .kiro/specs/counterpart-confirmation/tasks.md');
+  throw new Error('Not implemented: .kiro/specs/constancia-y-huella/tasks.md');
 }
 
 export async function confirmFromLink(_token: string, _displayName: string): Promise<void> {
-  throw new Error('Not implemented: .kiro/specs/counterpart-confirmation/tasks.md');
+  throw new Error('Not implemented: .kiro/specs/constancia-y-huella/tasks.md');
 }
 
 /** A refusal is recorded, not discarded. It is evidence in its own right. */
 export async function declineFromLink(_token: string, _reason: string | null): Promise<void> {
-  throw new Error('Not implemented: .kiro/specs/counterpart-confirmation/tasks.md');
+  throw new Error('Not implemented: .kiro/specs/constancia-y-huella/tasks.md');
 }

@@ -16,11 +16,11 @@ export interface CreateAgreementInput {
 }
 
 export async function create(_input: CreateAgreementInput): Promise<Agreement> {
-  throw new Error('Not implemented: .kiro/specs/record-creation/tasks.md');
+  throw new Error('Not implemented: .kiro/specs/cuadrito-voz/tasks.md');
 }
 
 export async function get(_id: string): Promise<Agreement | null> {
-  throw new Error('Not implemented: .kiro/specs/record-creation/tasks.md');
+  throw new Error('Not implemented: .kiro/specs/cuadrito-voz/tasks.md');
 }
 
 /** Live list for the Home screen, newest first. */
@@ -28,12 +28,12 @@ export function subscribeToMine(
   _uid: string,
   _onChange: (agreements: readonly Agreement[]) => void,
 ): () => void {
-  throw new Error('Not implemented: .kiro/specs/record-creation/tasks.md');
+  throw new Error('Not implemented: .kiro/specs/cuadrito-voz/tasks.md');
 }
 
 export async function updateTerms(_id: string, _terms: DraftTerms): Promise<Agreement> {
   // Rejected once the agreement is signed: the content hash is fixed from then on.
-  throw new Error('Not implemented: .kiro/specs/record-creation/tasks.md');
+  throw new Error('Not implemented: .kiro/specs/cuadrito-voz/tasks.md');
 }
 
 export async function transition(
